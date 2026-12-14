@@ -3,12 +3,14 @@ import {
   ClipboardCheck,
   KeyRound,
   LogOut,
+  Mail,
   Search,
   ShieldCheck,
   UserCheck,
   XCircle,
 } from 'lucide-react';
 import { PortalEmblemIcon } from './ModernMenuIcons';
+import { PORTAL_CONFIG } from '../config/portalConfig';
 import { hashStudentPin } from '../lib/crypto';
 import { findSupervisorForStudent } from '../lib/portalService';
 import type {
@@ -40,6 +42,12 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
   onBypassToSupervisor,
   onSignOut,
 }) => {
+  const [loginMode, setLoginMode] = useState<'email' | 'picker'>('email');
+  const [emailInput, setEmailInput] = useState<string>(userEmail || '');
+  const [emailPin, setEmailPin] = useState<string>('');
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [emailIsSupervisorNotice, setEmailIsSupervisorNotice] = useState(false);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [pickedStudentId, setPickedStudentId] = useState('');
   const [pin, setPin] = useState('');
@@ -53,7 +61,8 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
       (s) =>
         s.fullName.toLowerCase().includes(q) ||
         s.nim.toLowerCase().includes(q) ||
-        s.prodiCampus.toLowerCase().includes(q)
+        s.prodiCampus.toLowerCase().includes(q) ||
+        (s.loginEmail || '').toLowerCase().includes(q)
     );
   }, [students, searchQuery]);
 
@@ -77,6 +86,60 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
     );
   }, [students, normalizedUserEmail]);
 
+  const handleVerifyByEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEmailError(null);
+    setEmailIsSupervisorNotice(false);
+
+    const cleanEmail = emailInput.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      setEmailError('Masukkan alamat email yang valid.');
+      return;
+    }
+
+    const matchedStudent =
+      students.find((s) => (s.loginEmail || '').trim().toLowerCase() === cleanEmail) || null;
+
+    if (!matchedStudent) {
+      const isSupervisorEmail =
+        cleanEmail === PORTAL_CONFIG.primaryAdminEmail.toLowerCase() ||
+        supervisors.some((sup) => (sup.email || '').trim().toLowerCase() === cleanEmail);
+
+      if (isSupervisorEmail) {
+        setEmailIsSupervisorNotice(true);
+        setEmailError(
+          `Email ${cleanEmail} terdaftar sebagai Guru Pamong / Admin. Silakan logout lalu login Google dengan akun tersebut, atau buka Panel Pamong menggunakan PIN Guru.`
+        );
+      } else {
+        setEmailError(
+          `Email ${cleanEmail} belum terdaftar pada akun mahasiswa di Master Data. Hubungi Admin/Guru Pamong atau masuk lewat tab "Pilih Nama & PIN".`
+        );
+      }
+      return;
+    }
+
+    if (!/^\d{4}$/.test(emailPin.trim())) {
+      setEmailError('Masukkan PIN mahasiswa berupa 4 digit angka.');
+      return;
+    }
+
+    setVerifying(true);
+    try {
+      const enteredHash = await hashStudentPin(matchedStudent.id, emailPin.trim());
+      if (enteredHash !== matchedStudent.pinHash) {
+        setEmailError(
+          `PIN 4 digit untuk ${matchedStudent.fullName} tidak sesuai. Periksa kembali atau hubungi Guru Pamong.`
+        );
+        return;
+      }
+      onVerified(matchedStudent);
+    } catch (err) {
+      setEmailError(err instanceof Error ? err.message : 'Gagal memverifikasi email dan PIN.');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -95,7 +158,6 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
       const enteredHash = await hashStudentPin(selectedStudent.id, pin.trim());
       if (enteredHash !== selectedStudent.pinHash) {
         setErrorMsg('PIN 4 digit tidak sesuai. Silakan periksa kembali atau hubungi Guru Pamong.');
-        setVerifying(false);
         return;
       }
       onVerified(selectedStudent);
@@ -119,10 +181,10 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
           <button
             type="button"
             onClick={onSignOut}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100 whitespace-nowrap shrink-0 transition-colors"
           >
-            <LogOut className="w-3.5 h-3.5 text-slate-500" />
-            <span>Ganti Akun</span>
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Logout</span>
           </button>
         </div>
       </header>
@@ -135,14 +197,18 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
               <span>Login Awal Mahasiswa · {schoolProfile.schoolName}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight text-balance">
-              Verifikasi Identitas & PIN Mahasiswa
+              Verifikasi Identitas Mahasiswa
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Pilih nama dan masukkan PIN 4 digit satu kali saja saat masuk. Jika email Google Anda sudah terdaftar di Master Data, Anda dapat langsung masuk dari perangkat mana pun.
+              Masuk menggunakan email terdaftar & PIN 4 digit, atau pilih nama Anda langsung dari daftar mahasiswa.
             </p>
-            <p className="text-xs text-slate-500 pt-0.5 truncate">
-              Akun Google: <span className="font-medium text-slate-700">{userName || userEmail}</span>
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-slate-500">
+              <span className="truncate">
+                Akun Google aktif:{' '}
+                <span className="font-medium text-slate-700">{userName || userEmail}</span>
+                {userEmail && userName ? ` (${userEmail})` : ''}
+              </span>
+            </div>
           </div>
 
           {matchedByEmailStudent && (
@@ -182,130 +248,262 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
               </p>
             </div>
           ) : (
-            <form onSubmit={handleVerify} className="space-y-4">
-              {/* Search & Student List */}
-              <div className="space-y-2">
-                <label htmlFor="gate-student-search" className="block text-sm font-medium text-slate-700">
-                  Pilih Nama Mahasiswa
-                </label>
-                {students.length > 5 && (
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="gate-student-search"
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Cari nama atau NIM..."
-                      className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl border border-slate-300 bg-white text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    />
+            <div className="space-y-4">
+              {/* Mode Switcher */}
+              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginMode('email');
+                    setErrorMsg(null);
+                  }}
+                  className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    loginMode === 'email'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Mail className="w-3.5 h-3.5 text-blue-700" />
+                  <span>Masuk via Email</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoginMode('picker');
+                    setEmailError(null);
+                    setEmailIsSupervisorNotice(false);
+                  }}
+                  className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    loginMode === 'picker'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Pilih Nama & PIN</span>
+                </button>
+              </div>
+
+              {loginMode === 'email' ? (
+                <form onSubmit={handleVerifyByEmail} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="gate-email-input" className="block text-sm font-medium text-slate-700">
+                      Email Terdaftar di Master Data
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="gate-email-input"
+                        type="email"
+                        required
+                        value={emailInput}
+                        onChange={(e) => {
+                          setEmailInput(e.target.value);
+                          setEmailError(null);
+                          setEmailIsSupervisorNotice(false);
+                        }}
+                        placeholder="email.mahasiswa@gmail.com"
+                        className="w-full min-h-[46px] pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
                   </div>
-                )}
 
-                <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/40">
-                  {filteredStudents.length === 0 ? (
-                    <p className="p-4 text-xs text-center text-slate-500">
-                      Tidak ditemukan mahasiswa yang cocok dengan &ldquo;{searchQuery}&rdquo;.
-                    </p>
-                  ) : (
-                    filteredStudents.map((s) => {
-                      const active = pickedStudentId === s.id;
-                      const sup = findSupervisorForStudent(s, supervisors);
-                      return (
-                        <button
-                          key={s.id}
-                          type="button"
-                          onClick={() => {
-                            setPickedStudentId(s.id);
-                            setErrorMsg(null);
-                          }}
-                          className={`w-full min-h-[54px] px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition-colors ${
-                            active
-                              ? 'bg-blue-50 text-blue-950'
-                              : 'bg-white hover:bg-slate-50 text-slate-900'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold truncate">{s.fullName}</p>
-                            <p className="text-xs text-slate-500 font-mono tabular-nums truncate">
-                              {s.nim} · Pamong: {sup?.fullName || s.supervisorName}
-                            </p>
-                          </div>
-                          <span
-                            className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
-                              active
-                                ? 'border-blue-700 bg-blue-700 text-white'
-                                : 'border-slate-300 bg-white'
-                            }`}
+                  <div className="space-y-1.5">
+                    <label htmlFor="gate-email-pin" className="block text-sm font-medium text-slate-700">
+                      PIN Mahasiswa (4 Digit)
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="gate-email-pin"
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={4}
+                        value={emailPin}
+                        onChange={(e) => {
+                          setEmailPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          setEmailError(null);
+                        }}
+                        placeholder="••••"
+                        className="w-full min-h-[52px] pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono tracking-[0.45em] text-center text-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+                  </div>
+
+                  {emailError && (
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium space-y-2">
+                      <div className="flex items-start gap-2">
+                        <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{emailError}</span>
+                      </div>
+                      {emailIsSupervisorNotice && (
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={onSignOut}
+                            className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-700 text-white text-xs font-semibold hover:bg-red-800"
                           >
-                            {active && <UserCheck className="w-3 h-3" />}
-                          </span>
-                        </button>
-                      );
-                    })
+                            <LogOut className="w-3.5 h-3.5" />
+                            <span>Logout & Ganti Akun Google</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onBypassToSupervisor}
+                            className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-300 bg-white text-red-800 text-xs font-semibold hover:bg-red-50"
+                          >
+                            <ClipboardCheck className="w-3.5 h-3.5" />
+                            <span>Masuk Panel Pamong</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
-                </div>
 
-                {selectedStudent && (
-                  <p className="text-xs text-slate-600">
-                    Terpilih: <span className="font-semibold text-slate-900">{selectedStudent.fullName}</span> ·{' '}
-                    {selectedStudent.prodiCampus} · Pamong{' '}
-                    {selectedSupervisor?.fullName || selectedStudent.supervisorName}
-                    {selectedSupervisor?.nip ? ` (NIP ${selectedSupervisor.nip})` : ''}
-                  </p>
-                )}
-              </div>
+                  <button
+                    type="submit"
+                    disabled={verifying || !emailInput.trim() || emailPin.length !== 4}
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-500 transition-all"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>{verifying ? 'Memverifikasi...' : 'Masuk dengan Email'}</span>
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerify} className="space-y-4">
+                  {/* Search & Student List */}
+                  <div className="space-y-2">
+                    <label htmlFor="gate-student-search" className="block text-sm font-medium text-slate-700">
+                      Pilih Nama Mahasiswa
+                    </label>
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="gate-student-search"
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Cari nama, NIM, atau email..."
+                        className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl border border-slate-300 bg-white text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
 
-              {/* 4-Digit PIN */}
-              <div className="space-y-1.5">
-                <label htmlFor="gate-student-pin" className="block text-sm font-medium text-slate-700">
-                  PIN Mahasiswa (4 Digit)
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    id="gate-student-pin"
-                    type="password"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={4}
-                    value={pin}
-                    onChange={(e) => {
-                      setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
-                      setErrorMsg(null);
-                    }}
-                    placeholder="••••"
-                    className="w-full min-h-[52px] pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono tracking-[0.45em] text-center text-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
-                  />
-                </div>
-              </div>
+                    <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/40">
+                      {filteredStudents.length === 0 ? (
+                        <p className="p-4 text-xs text-center text-slate-500">
+                          Tidak ditemukan mahasiswa yang cocok dengan &ldquo;{searchQuery}&rdquo;.
+                        </p>
+                      ) : (
+                        filteredStudents.map((s) => {
+                          const active = pickedStudentId === s.id;
+                          const sup = findSupervisorForStudent(s, supervisors);
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                setPickedStudentId(s.id);
+                                setErrorMsg(null);
+                              }}
+                              className={`w-full min-h-[54px] px-3.5 py-2.5 text-left flex items-center justify-between gap-3 transition-colors ${
+                                active
+                                  ? 'bg-blue-50 text-blue-950'
+                                  : 'bg-white hover:bg-slate-50 text-slate-900'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold truncate">{s.fullName}</p>
+                                <p className="text-xs text-slate-500 font-mono tabular-nums truncate">
+                                  {s.nim} · Pamong: {sup?.fullName || s.supervisorName}
+                                  {s.loginEmail ? ` · ${s.loginEmail}` : ''}
+                                </p>
+                              </div>
+                              <span
+                                className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 ${
+                                  active
+                                    ? 'border-blue-700 bg-blue-700 text-white'
+                                    : 'border-slate-300 bg-white'
+                                }`}
+                              >
+                                {active && <UserCheck className="w-3 h-3" />}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
 
-              {errorMsg && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-start gap-2">
-                  <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{errorMsg}</span>
-                </div>
+                    {selectedStudent && (
+                      <p className="text-xs text-slate-600">
+                        Terpilih: <span className="font-semibold text-slate-900">{selectedStudent.fullName}</span> ·{' '}
+                        {selectedStudent.prodiCampus} · Pamong{' '}
+                        {selectedSupervisor?.fullName || selectedStudent.supervisorName}
+                        {selectedSupervisor?.nip ? ` (NIP ${selectedSupervisor.nip})` : ''}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 4-Digit PIN */}
+                  <div className="space-y-1.5">
+                    <label htmlFor="gate-student-pin" className="block text-sm font-medium text-slate-700">
+                      PIN Mahasiswa (4 Digit)
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="gate-student-pin"
+                        type="password"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={4}
+                        value={pin}
+                        onChange={(e) => {
+                          setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+                          setErrorMsg(null);
+                        }}
+                        placeholder="••••"
+                        className="w-full min-h-[52px] pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono tracking-[0.45em] text-center text-xl focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      />
+                    </div>
+                  </div>
+
+                  {errorMsg && (
+                    <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-start gap-2">
+                      <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={verifying || !selectedStudent || pin.length !== 4}
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-500 transition-all"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>{verifying ? 'Memverifikasi PIN...' : 'Masuk ke Portal'}</span>
+                  </button>
+                </form>
               )}
-
-              <button
-                type="submit"
-                disabled={verifying || !selectedStudent || pin.length !== 4}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-500 transition-all"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>{verifying ? 'Memverifikasi PIN...' : 'Masuk ke Portal'}</span>
-              </button>
-            </form>
+            </div>
           )}
 
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-center">
+          <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={onBypassToSupervisor}
               className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-slate-50 transition-colors"
             >
               <ClipboardCheck className="w-3.5 h-3.5" />
-              <span>Masuk ke Panel Pamong dengan PIN Guru</span>
+              <span>Panel Pamong (PIN Guru)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Logout dari Aplikasi</span>
             </button>
           </div>
         </div>

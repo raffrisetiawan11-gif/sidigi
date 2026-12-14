@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { LogIn, LogOut, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, LogIn, LogOut, RotateCcw, ShieldCheck, UserCheck, X } from 'lucide-react';
 import { AttendanceTab } from './components/AttendanceTab';
 import { JournalTab } from './components/JournalTab';
 import { MasterDataTab } from './components/MasterDataTab';
@@ -38,6 +38,34 @@ import {
 
 const SELECTED_STUDENT_KEY = 'ppl_kkn_selected_student';
 const STUDENT_SESSION_KEY = 'plp_spatnova_student_session_v1';
+const PAMONG_UNLOCK_KEY = 'ppl_kkn_pamong_unlocked';
+
+function formatFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+
+  if (code === 'auth/popup-blocked') {
+    return 'Pop-up login diblokir oleh browser. Izinkan pop-up untuk situs ini atau buka lewat Chrome/Safari lalu coba lagi.';
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Jendela pemilihan akun Google ditutup sebelum proses masuk selesai. Silakan klik "Masuk dengan Akun Google" lagi.';
+  }
+  if (code === 'auth/unauthorized-domain') {
+    return 'Domain aplikasi belum terdaftar di Firebase Authorized Domains. Hubungi pengelola aplikasi untuk menambahkan domain ini.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Koneksi internet bermasalah saat menghubungi layanan login Google. Periksa jaringan Anda lalu coba lagi.';
+  }
+  if (code === 'auth/user-disabled') {
+    return 'Akun Google ini dinonaktifkan oleh administrator Firebase.';
+  }
+  if (err instanceof Error && err.message) {
+    return err.message;
+  }
+  return 'Gagal masuk dengan akun Google. Pastikan jendela pop-up tidak diblokir.';
+}
 
 interface VerifiedStudentSession {
   uid: string;
@@ -65,10 +93,14 @@ function readStudentSession(): VerifiedStudentSession | null {
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
+  const [roleReady, setRoleReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [logoutNotice, setLogoutNotice] = useState<string | null>(null);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [connectionWarning, setConnectionWarning] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<TabId>('absensi');
@@ -96,10 +128,6 @@ export default function App() {
   const [supervisors, setSupervisors] = useState<SupervisorRecord[]>([]);
   const [dataError, setDataError] = useState<Error | null>(null);
 
-  if (dataError) {
-    throw dataError;
-  }
-
   useEffect(() => {
     testFirestoreConnection().then((res) => {
       if (!res.ok && res.message) {
@@ -109,18 +137,27 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
+      setDataError(null);
       if (currentUser) {
-        const adminStatus = await checkIsAdminUser(currentUser.email);
+        setRoleReady(false);
+        setUser(currentUser);
+        setLogoutNotice(null);
+        const resolvedEmail = currentUser.email || currentUser.providerData?.[0]?.email || null;
+        const adminStatus = await checkIsAdminUser(resolvedEmail);
+        if (cancelled) return;
         setIsAdmin(adminStatus);
         if (adminStatus) {
           seedDemoStudentsIfNeeded(false).catch(() => {
             // Handled silently if already seeded or non-admin
           });
         }
+        setRoleReady(true);
       } else {
+        setUser(null);
         setIsAdmin(false);
+        setRoleReady(true);
         setStudents([]);
         setStudentsLoaded(false);
         setAttendances([]);
@@ -132,13 +169,17 @@ export default function App() {
       }
       setAuthReady(true);
     });
-    return unsubscribe;
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   const uid = user?.uid;
+  const emailVerified = Boolean(user?.emailVerified);
 
   useEffect(() => {
-    if (!authReady || !uid) return;
+    if (!authReady || !roleReady || !uid || !emailVerified) return;
 
     setStudentsLoaded(false);
     const unsubStudents = subscribeStudents(
@@ -181,7 +222,7 @@ export default function App() {
       unsubSchoolProfile();
       unsubSupervisors();
     };
-  }, [authReady, uid, isAdmin]);
+  }, [authReady, roleReady, uid, isAdmin, emailVerified]);
 
   const handleSelectStudent = (id: string) => {
     setSelectedStudentId(id);
@@ -223,38 +264,50 @@ export default function App() {
 
   const handleSignIn = async () => {
     setAuthError(null);
+    setLogoutNotice(null);
     setAuthLoading(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setAuthError(
-        err instanceof Error
-          ? err.message
-          : 'Gagal masuk dengan akun Google. Pastikan jendela pop-up tidak diblokir.'
-      );
+      setAuthError(formatFirebaseAuthError(err));
     } finally {
       setAuthLoading(false);
     }
   };
 
   const handleSignOut = async () => {
+    setSigningOut(true);
     setVerifiedSession(null);
+    setSelectedStudentId('');
     setSupervisorBypass(false);
     setManualSwitch(false);
+    setLogoutConfirmOpen(false);
+    setDataError(null);
     try {
       window.localStorage.removeItem(STUDENT_SESSION_KEY);
+      window.localStorage.removeItem(SELECTED_STUDENT_KEY);
+      window.sessionStorage.removeItem(PAMONG_UNLOCK_KEY);
     } catch {
       // ignore
     }
-    await signOut(auth);
+    try {
+      await signOut(auth);
+      setLogoutNotice('Anda telah logout dari aplikasi. Pilih akun Google lain untuk masuk kembali.');
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+    } finally {
+      setSigningOut(false);
+    }
   };
 
-  if (!authReady) {
+  if (!authReady || (user && !roleReady)) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="text-center space-y-2">
           <div className="w-8 h-8 border-2 border-blue-700 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-medium text-slate-600">Memuat Portal Digital PLP Spatnova...</p>
+          <p className="text-sm font-medium text-slate-600">
+            {user ? 'Memeriksa akses akun...' : 'Memuat Portal Digital PLP Spatnova...'}
+          </p>
         </div>
       </div>
     );
@@ -284,9 +337,16 @@ export default function App() {
                 Masuk ke Portal Digital PLP Spatnova
               </h1>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Masuk dengan akun Google, lalu verifikasi identitas mahasiswa satu kali di awal agar langsung bisa mengisi absensi GPS dan menulis jurnal harian dari HP tanpa input PIN ulang.
+                Masuk menggunakan akun Google (Gmail / belajar.id). Jika email Anda sudah terdaftar di Master Data, sistem otomatis mengenali peran Admin, Guru Pamong, atau Mahasiswa tanpa input PIN berulang.
               </p>
             </div>
+
+            {logoutNotice && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-700" />
+                <span>{logoutNotice}</span>
+              </div>
+            )}
 
             {connectionWarning && (
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
@@ -295,7 +355,7 @@ export default function App() {
             )}
 
             {authError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs">
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium leading-relaxed">
                 {authError}
               </div>
             )}
@@ -340,7 +400,79 @@ export default function App() {
     );
   }
 
-  const normalizedUserEmail = (user.email || '').trim().toLowerCase();
+  if (!user.emailVerified) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+          <div className="flex items-center gap-3 text-amber-700">
+            <AlertTriangle className="w-6 h-6 shrink-0" />
+            <h2 className="text-lg font-bold text-slate-900">Email Belum Terverifikasi</h2>
+          </div>
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Akun <span className="font-mono text-slate-900">{user.email}</span> belum terverifikasi. Silakan logout dan masuk menggunakan akun Google yang sudah terverifikasi.
+          </p>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-700 text-white text-sm font-semibold hover:bg-red-800 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>{signingOut ? 'Keluar...' : 'Logout & Ganti Akun'}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (dataError) {
+    let readableErr = dataError.message || 'Terjadi kendala saat memuat data.';
+    try {
+      const parsed = JSON.parse(dataError.message) as { error?: string; operationType?: string };
+      if (parsed?.error) {
+        readableErr = `Akses database (${parsed.operationType || 'operasi'}): ${parsed.error}`;
+      }
+    } catch {
+      // keep raw message
+    }
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+          <div className="flex items-center gap-3 text-red-700">
+            <AlertTriangle className="w-6 h-6 shrink-0" />
+            <h2 className="text-lg font-bold text-slate-900">Gagal Memuat Data Portal</h2>
+          </div>
+          <p className="text-sm text-slate-600 leading-relaxed break-words">{readableErr}</p>
+          <p className="text-xs text-slate-500">
+            Akun aktif: <span className="font-mono">{user.email}</span>
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Muat Ulang</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              disabled={signingOut}
+              className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100 transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Logout & Ganti Akun</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const normalizedUserEmail = (user.email || user.providerData?.[0]?.email || '')
+    .trim()
+    .toLowerCase();
   const emailMatchedStudent =
     !isAdmin && !manualSwitch && normalizedUserEmail
       ? students.find(
@@ -360,13 +492,26 @@ export default function App() {
 
   const verifiedStudent = sessionVerifiedStudent || emailMatchedStudent;
 
+  if (!isAdmin && !verifiedStudent && !studentsLoaded && !(supervisorBypass && activeTab === 'pamong')) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="text-center space-y-2">
+          <div className="w-8 h-8 border-2 border-blue-700 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-medium text-slate-600">
+            Menyinkronkan akun {user.email || ''}...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const shouldShowStudentLoginGate =
     !isAdmin && !verifiedStudent && !(supervisorBypass && activeTab === 'pamong');
 
   if (shouldShowStudentLoginGate) {
     return (
       <StudentLoginGate
-        userEmail={user.email}
+        userEmail={user.email || user.providerData?.[0]?.email || null}
         userName={user.displayName}
         schoolProfile={schoolProfile}
         students={students}
@@ -491,19 +636,16 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Primary User Action */}
+          {/* Zone 3: Primary User Action — Logout */}
           <div className="flex items-center shrink-0">
             <button
               type="button"
-              onClick={handleSignOut}
-              title={`Keluar dari ${user.email || 'akun'}`}
-              className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              onClick={() => setLogoutConfirmOpen(true)}
+              title={`Logout dari ${user.email || 'akun'}`}
+              className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-red-200 bg-red-50/80 text-red-700 text-xs font-semibold hover:bg-red-100 transition-colors whitespace-nowrap shrink-0"
             >
-              <LogOut className="w-3.5 h-3.5 text-slate-500" />
-              <span className="hidden sm:inline max-w-[140px] truncate">
-                {user.displayName || user.email}
-              </span>
-              <span className="sm:hidden">Keluar</span>
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Logout</span>
             </button>
           </div>
         </div>
@@ -600,6 +742,90 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      {/* Account & Logout Modal */}
+      {logoutConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !signingOut && setLogoutConfirmOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-700 flex items-center justify-center shrink-0">
+                  <LogOut className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-base font-bold text-slate-900">Keluar / Logout Aplikasi</h2>
+                  <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                aria-label="Tutup dialog logout"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+              <p className="text-slate-500">Sesi Aktif Saat Ini</p>
+              <p className="font-semibold text-slate-900">
+                {user.displayName || user.email}
+              </p>
+              <p className="text-slate-600">
+                {isAdmin
+                  ? 'Peran: Admin / Guru Pamong'
+                  : verifiedStudent
+                    ? `Mahasiswa: ${verifiedStudent.fullName} (NIM ${verifiedStudent.nim})`
+                    : 'Mode Guru Pamong'}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={handleSignOut}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-red-700 text-white text-xs sm:text-sm font-semibold hover:bg-red-800 disabled:opacity-60 transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>{signingOut ? 'Sedang Logout...' : 'Ya, Logout dari Aplikasi'}</span>
+              </button>
+
+              {!isAdmin && verifiedStudent && (
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={() => {
+                    setLogoutConfirmOpen(false);
+                    handleSwitchStudent();
+                  }}
+                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 transition-colors"
+                >
+                  <UserCheck className="w-4 h-4 text-blue-700" />
+                  <span>Ganti Identitas Mahasiswa (Tanpa Logout Google)</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={signingOut}
+                onClick={() => setLogoutConfirmOpen(false)}
+                className="w-full min-h-[40px] px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

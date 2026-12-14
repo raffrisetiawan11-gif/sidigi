@@ -409,6 +409,11 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
         });
         setSupervisorMsg({ type: 'ok', text: 'Data Guru Pamong baru berhasil ditambahkan.' });
       }
+      if (supEmail.trim().includes('@')) {
+        listAuthorizedTeachers()
+          .then(setTeachers)
+          .catch(() => {});
+      }
       resetSupervisorForm();
     } catch (err) {
       setSupervisorMsg({

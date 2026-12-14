@@ -145,10 +145,11 @@ export function findSupervisorForStudent(
 }
 
 export async function checkIsAdminUser(email?: string | null): Promise<boolean> {
-  if (!email) return false;
-  if (email === PORTAL_CONFIG.primaryAdminEmail) return true;
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail) return false;
+  if (cleanEmail === PORTAL_CONFIG.primaryAdminEmail.toLowerCase()) return true;
   try {
-    const snap = await getDoc(doc(db, 'authorized_teachers', email));
+    const snap = await getDoc(doc(db, 'authorized_teachers', cleanEmail));
     return snap.exists();
   } catch {
     return false;
@@ -980,19 +981,29 @@ export async function createSupervisorRecord(payload: {
 
   const id = makeSafeId('sup');
   const path = `supervisors/${id}`;
+  const cleanEmail = payload.email.trim().toLowerCase().slice(0, 128);
+  const cleanName = payload.fullName.trim().slice(0, 120);
 
   try {
     await setDoc(doc(db, 'supervisors', id), {
       portalCode: PORTAL_CONFIG.portalCode,
-      fullName: payload.fullName.trim().slice(0, 120),
+      fullName: cleanName,
       nip: payload.nip.trim().slice(0, 64),
       role: payload.role,
       subject: payload.subject.trim().slice(0, 120),
-      email: payload.email.trim().toLowerCase().slice(0, 128),
+      email: cleanEmail,
       createdByUid: user.uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    if (cleanEmail.length >= 5 && cleanEmail.includes('@') && cleanEmail.includes('.')) {
+      await setDoc(doc(db, 'authorized_teachers', cleanEmail), {
+        email: cleanEmail,
+        name: cleanName.slice(0, 100),
+        addedByUid: user.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
     return id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
@@ -1011,17 +1022,28 @@ export async function updateSupervisorRecord(
   linkedStudents: StudentRecord[] = [],
   previousFullName?: string
 ): Promise<void> {
+  const user = auth.currentUser;
   const path = `supervisors/${supervisorId}`;
   const cleanName = payload.fullName.trim().slice(0, 120);
+  const cleanEmail = payload.email.trim().toLowerCase().slice(0, 128);
   try {
     await updateDoc(doc(db, 'supervisors', supervisorId), {
       fullName: cleanName,
       nip: payload.nip.trim().slice(0, 64),
       role: payload.role,
       subject: payload.subject.trim().slice(0, 120),
-      email: payload.email.trim().toLowerCase().slice(0, 128),
+      email: cleanEmail,
       updatedAt: serverTimestamp(),
     });
+
+    if (user && cleanEmail.length >= 5 && cleanEmail.includes('@') && cleanEmail.includes('.')) {
+      await setDoc(doc(db, 'authorized_teachers', cleanEmail), {
+        email: cleanEmail,
+        name: cleanName.slice(0, 100),
+        addedByUid: user.uid,
+        createdAt: serverTimestamp(),
+      });
+    }
 
     // Propagate updated supervisor name & ID to linked students
     const prevLower = previousFullName?.trim().toLowerCase() || '';

@@ -29,14 +29,12 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'raffri.setiawan11@guru.smp.belajar.id' ||
-        (
-          request.auth.token.email is string &&
-          request.auth.token.email.size() <= 128 &&
-          exists(/databases/$(database)/documents/authorized_teachers/$(request.auth.token.email))
-        )
-      );
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.size() <= 128 && (
+          request.auth.token.email.lower() == 'raffri.setiawan11@guru.smp.belajar.id' ||
+          exists(/databases/$(database)/documents/authorized_teachers/$(request.auth.token.email.lower()))
+        );
     }
 
     function isValidStudent(data) {
@@ -331,7 +329,10 @@ service cloud.firestore {
     }
 
     match /authorized_teachers/{teacherEmail} {
-      allow get: if isVerifiedUser() && teacherEmail is string && teacherEmail.size() <= 128 && (teacherEmail == request.auth.token.email || isAdmin());
+      allow get: if isVerifiedUser() && teacherEmail is string && teacherEmail.size() <= 128 && (
+        (request.auth.token.email is string && teacherEmail == request.auth.token.email.lower()) ||
+        isAdmin()
+      );
       allow list: if isAdmin();
       allow create: if isAdmin()
         && teacherEmail is string && teacherEmail.size() >= 5 && teacherEmail.size() <= 128
