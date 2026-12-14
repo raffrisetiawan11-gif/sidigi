@@ -301,7 +301,11 @@ export const JournalPrintPreviewModal: React.FC<JournalPrintPreviewModalProps> =
                       {item.activityDate}
                     </td>
                     <td className="border border-slate-400 py-2 px-2.5">
-                      <p className="font-semibold text-slate-900">{item.category}</p>
+                      <p className="font-semibold text-slate-900">
+                        {item.categories && item.categories.length > 0
+                          ? item.categories.join(', ')
+                          : item.category}
+                      </p>
                       {!selectedStudent && (
                         <p className="text-[11px] text-slate-600 mt-0.5">
                           {item.studentName} ({item.studentNim})
@@ -319,7 +323,7 @@ export const JournalPrintPreviewModal: React.FC<JournalPrintPreviewModalProps> =
                     <td className="border border-slate-400 py-2 px-2 text-center">
                       <img
                         src={item.photoDataUrl}
-                        alt={`Foto ${item.category}`}
+                        alt={`Foto ${item.categories && item.categories.length > 0 ? item.categories.join(', ') : item.category}`}
                         referrerPolicy="no-referrer"
                         className="w-20 h-16 object-cover rounded border border-slate-300 mx-auto"
                       />

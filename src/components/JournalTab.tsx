@@ -66,7 +66,9 @@ export const JournalTab: React.FC<JournalTabProps> = ({
 
   const [mobilePane, setMobilePane] = useState<'compose' | 'history'>('compose');
   const [activityDate, setActivityDate] = useState<string>(() => getTodayDateKey());
-  const [category, setCategory] = useState<JournalCategory>(JOURNAL_CATEGORIES[0]);
+  const [selectedCategories, setSelectedCategories] = useState<JournalCategory[]>([
+    JOURNAL_CATEGORIES[0],
+  ]);
   const [description, setDescription] = useState('');
   const [photoDataUrl, setPhotoDataUrl] = useState('');
   const [compressionInfo, setCompressionInfo] = useState<string>('');
@@ -101,6 +103,11 @@ export const JournalTab: React.FC<JournalTabProps> = ({
     return journals.filter((j) => j.studentId === selectedStudentId);
   }, [journals, selectedStudentId]);
 
+  const sameDayJournals = useMemo(() => {
+    if (!activityDate) return [];
+    return studentJournals.filter((j) => j.activityDate === activityDate);
+  }, [studentJournals, activityDate]);
+
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -122,13 +129,25 @@ export const JournalTab: React.FC<JournalTabProps> = ({
     }
   };
 
-  const resetForm = () => {
+  const toggleCategory = (cat: JournalCategory) => {
+    setSelectedCategories((prev) => {
+      if (prev.includes(cat)) {
+        if (prev.length === 1) return prev;
+        return prev.filter((item) => item !== cat);
+      }
+      return [...prev, cat];
+    });
+  };
+
+  const resetForm = (preserveDate = false) => {
     setDescription('');
     setPhotoDataUrl('');
     setCompressionInfo('');
     setEditingJournal(null);
-    setActivityDate(getTodayDateKey());
-    setCategory(JOURNAL_CATEGORIES[0]);
+    if (!preserveDate) {
+      setActivityDate(getTodayDateKey());
+    }
+    setSelectedCategories([JOURNAL_CATEGORIES[0]]);
   };
 
   const handleStartEdit = (journal: JournalRecord) => {
@@ -138,7 +157,11 @@ export const JournalTab: React.FC<JournalTabProps> = ({
     }
     setEditingJournal(journal);
     setActivityDate(journal.activityDate);
-    setCategory(journal.category);
+    setSelectedCategories(
+      journal.categories && journal.categories.length > 0
+        ? journal.categories
+        : [journal.category]
+    );
     setDescription(journal.description);
     setPhotoDataUrl(journal.photoDataUrl);
     setCompressionInfo('Menggunakan foto tersimpan (ketuk untuk ganti jika diperlukan)');
@@ -183,6 +206,10 @@ export const JournalTab: React.FC<JournalTabProps> = ({
       setFormError('Pilih tanggal kegiatan terlebih dahulu.');
       return;
     }
+    if (selectedCategories.length === 0) {
+      setFormError('Pilih minimal 1 kategori kegiatan.');
+      return;
+    }
     if (description.trim().length < 5) {
       setFormError('Uraian kegiatan minimal 5 karakter.');
       return;
@@ -197,7 +224,8 @@ export const JournalTab: React.FC<JournalTabProps> = ({
       if (editingJournal) {
         await updateStudentJournal(editingJournal.id, {
           activityDate,
-          category,
+          category: selectedCategories[0],
+          categories: selectedCategories,
           description,
           photoDataUrl,
         });
@@ -206,18 +234,21 @@ export const JournalTab: React.FC<JournalTabProps> = ({
             ? 'Revisi jurnal berhasil dikirim ulang untuk ditinjau Guru Pamong.'
             : 'Perubahan jurnal kegiatan berhasil disimpan.'
         );
+        resetForm(false);
       } else {
         await createJournalRecord({
           student: selectedStudent,
           activityDate,
-          category,
+          category: selectedCategories[0],
+          categories: selectedCategories,
           description,
           photoDataUrl,
         });
-        setFormSuccess('Jurnal kegiatan harian berhasil disimpan dengan status Menunggu validasi.');
+        setFormSuccess(
+          `Jurnal kegiatan (${selectedCategories.join(', ')}) tanggal ${activityDate} tersimpan. Anda dapat langsung menambah kegiatan kategori lain di tanggal yang sama.`
+        );
+        resetForm(true);
       }
-
-      resetForm();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal menyimpan jurnal kegiatan.');
     } finally {
@@ -339,10 +370,10 @@ export const JournalTab: React.FC<JournalTabProps> = ({
                   : 'Tulis Jurnal Baru'}
               </h2>
             </div>
-            {editingJournal && (
+              {editingJournal && (
               <button
                 type="button"
-                onClick={resetForm}
+                onClick={() => resetForm(false)}
                 className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shrink-0 whitespace-nowrap"
               >
                 Batal Edit
@@ -403,19 +434,40 @@ export const JournalTab: React.FC<JournalTabProps> = ({
                 </button>
               </div>
             </div>
+            {sameDayJournals.length > 0 && (
+              <p className="text-xs text-blue-800 bg-blue-50/80 border border-blue-200/80 rounded-lg px-3 py-1.5">
+                Tercatat pada <span className="font-mono font-semibold">{activityDate}</span>:{' '}
+                <strong className="font-mono tabular-nums">{sameDayJournals.length}</strong> entri (
+                {sameDayJournals
+                  .map((j) =>
+                    j.categories && j.categories.length > 0
+                      ? j.categories.join(', ')
+                      : j.category
+                  )
+                  .join(' · ')}
+                ). Anda bisa menambahkan kategori kegiatan lain di tanggal yang sama.
+              </p>
+            )}
           </div>
 
-          {/* Kategori Kegiatan (Touch-Friendly Tappable Grid) */}
+          {/* Kategori Kegiatan (Multi-Select Touch-Friendly Grid) */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-700">Kategori Kegiatan</label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-sm font-medium text-slate-700">
+                Kategori Kegiatan (Bisa Pilih Lebih dari 1)
+              </label>
+              <span className="text-xs font-mono tabular-nums text-blue-700 font-semibold">
+                {selectedCategories.length} dipilih
+              </span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {JOURNAL_CATEGORIES.map((cat) => {
-                const active = category === cat;
+                const active = selectedCategories.includes(cat);
                 return (
                   <button
                     key={cat}
                     type="button"
-                    onClick={() => setCategory(cat)}
+                    onClick={() => toggleCategory(cat)}
                     className={`min-h-[44px] px-3 py-2 rounded-xl border text-left text-xs sm:text-sm font-medium transition-colors flex items-center justify-between gap-2 ${
                       active
                         ? 'border-blue-700 bg-blue-700 text-white font-semibold'
@@ -675,7 +727,7 @@ export const JournalTab: React.FC<JournalTabProps> = ({
                       >
                         <img
                           src={item.photoDataUrl}
-                          alt={`Dokumentasi ${item.category}`}
+                          alt={`Dokumentasi ${item.categories?.length ? item.categories.join(', ') : item.category}`}
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover hover:scale-105 transition-transform"
                         />
@@ -690,7 +742,11 @@ export const JournalTab: React.FC<JournalTabProps> = ({
                               {item.activityDate}
                             </span>
                             <span aria-hidden="true">·</span>
-                            <span className="font-medium text-slate-700">{item.category}</span>
+                            <span className="font-medium text-slate-700">
+                              {item.categories && item.categories.length > 0
+                                ? item.categories.join(', ')
+                                : item.category}
+                            </span>
                             {!selectedStudentId && (
                               <>
                                 <span aria-hidden="true">·</span>
@@ -790,7 +846,11 @@ export const JournalTab: React.FC<JournalTabProps> = ({
               <div className="space-y-1">
                 <h3 className="text-base font-bold text-slate-900">Hapus Jurnal Harian?</h3>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Jurnal tanggal <span className="font-mono font-semibold">{deleteTarget.activityDate}</span> ({deleteTarget.category}) akan dihapus permanen.
+                  Jurnal tanggal <span className="font-mono font-semibold">{deleteTarget.activityDate}</span> (
+                  {deleteTarget.categories && deleteTarget.categories.length > 0
+                    ? deleteTarget.categories.join(', ')
+                    : deleteTarget.category}
+                  ) akan dihapus permanen.
                 </p>
               </div>
             </div>

@@ -1,11 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Building2,
   CheckCircle2,
   Crosshair,
+  Download,
   Edit3,
+  FileJson,
   KeyRound,
   Link2,
+  Mail,
   Plus,
   RotateCcw,
   Save,
@@ -13,6 +17,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  Upload,
   UserCheck,
   UserPlus,
   Users,
@@ -20,6 +25,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  BackupRestoreDuotoneIcon,
+  LoginDeviceDuotoneIcon,
   MappingDuotoneIcon,
   MasterDataDuotoneIcon,
   PamongUserDuotoneIcon,
@@ -28,6 +35,15 @@ import {
   StudentCapDuotoneIcon,
 } from './ModernMenuIcons';
 import { PORTAL_CONFIG } from '../config/portalConfig';
+import {
+  exportPortalBackupJson,
+  parseBackupFile,
+  restorePortalBackup,
+  type PortalBackupFile,
+  type RestoreOptions,
+  type RestoreReport,
+} from '../lib/backupService';
+import { formatGeolocationError, getCurrentPositionResilient } from '../lib/geo';
 import {
   addAuthorizedTeacher,
   assignStudentSupervisor,
@@ -40,6 +56,7 @@ import {
   removeAuthorizedTeacher,
   saveSchoolProfile,
   seedDemoStudentsIfNeeded,
+  updateStudentLoginEmail,
   updateStudentPin,
   updateStudentRecord,
   updateSupervisorRecord,
@@ -62,7 +79,14 @@ interface MasterDataTabProps {
   onBackToAttendance: () => void;
 }
 
-type MasterSection = 'sekolah' | 'kepsek' | 'pamong' | 'mahasiswa' | 'mapping';
+type MasterSection =
+  | 'sekolah'
+  | 'kepsek'
+  | 'pamong'
+  | 'mahasiswa'
+  | 'mapping'
+  | 'akses'
+  | 'backup';
 
 const SUPERVISOR_ROLES: SupervisorRole[] = [
   'Guru Pamong',
@@ -133,21 +157,21 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
   const [confirmDeleteSupId, setConfirmDeleteSupId] = useState<string | null>(null);
 
   // --- Authorized Teachers (Google Admin Access) ---
-  const isPrimaryAdmin = userEmail === PORTAL_CONFIG.primaryAdminEmail;
   const [teachers, setTeachers] = useState<AuthorizedTeacherRecord[]>([]);
   const [teacherEmail, setTeacherEmail] = useState('');
   const [teacherName, setTeacherName] = useState('');
   const [teacherMsg, setTeacherMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [savingTeacher, setSavingTeacher] = useState(false);
 
   useEffect(() => {
-    if (isAdmin && isPrimaryAdmin) {
+    if (isAdmin) {
       listAuthorizedTeachers()
         .then(setTeachers)
         .catch(() => {
           // handled silently
         });
     }
-  }, [isAdmin, isPrimaryAdmin]);
+  }, [isAdmin]);
 
   // --- Students State ---
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
@@ -156,6 +180,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
   const [stuProdi, setStuProdi] = useState('');
   const [stuSupervisorId, setStuSupervisorId] = useState('');
   const [stuSupervisor, setStuSupervisor] = useState('');
+  const [stuLoginEmail, setStuLoginEmail] = useState('');
   const [stuPin, setStuPin] = useState('');
   const [savingStudent, setSavingStudent] = useState(false);
   const [studentMsg, setStudentMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -166,6 +191,27 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
   const [resetPinValue, setResetPinValue] = useState('');
   const [assigningStudentId, setAssigningStudentId] = useState<string | null>(null);
   const [mappingMsg, setMappingMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // --- Student Login Email Inline State (Akses Login Sub-Tab) ---
+  const [studentEmailDrafts, setStudentEmailDrafts] = useState<Record<string, string>>({});
+  const [savingStuEmailId, setSavingStuEmailId] = useState<string | null>(null);
+  const [stuAccessMsg, setStuAccessMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // --- Backup & Restore State ---
+  const [exportingBackup, setExportingBackup] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [parsedBackup, setParsedBackup] = useState<PortalBackupFile | null>(null);
+  const [restoreFileName, setRestoreFileName] = useState('');
+  const [restoreOptions, setRestoreOptions] = useState<RestoreOptions>({
+    includeMaster: true,
+    includeAccess: true,
+    includeJournals: true,
+    includeAttendances: true,
+  });
+  const [confirmingRestore, setConfirmingRestore] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreProgress, setRestoreProgress] = useState('');
+  const [restoreReport, setRestoreReport] = useState<RestoreReport | null>(null);
 
   const filteredStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
@@ -216,32 +262,27 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
   }
 
   // --- Handlers: School Profile & Principal ---
-  const handleUseCurrentGps = () => {
-    if (!('geolocation' in navigator)) {
-      setProfileMsg({ type: 'err', text: 'Browser tidak mendukung Geolocation.' });
-      return;
-    }
+  const handleUseCurrentGps = async () => {
     setLocatingGps(true);
     setProfileMsg(null);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(pos.coords.latitude.toFixed(8));
-        setLongitude(pos.coords.longitude.toFixed(8));
-        setLocatingGps(false);
-        setProfileMsg({
-          type: 'ok',
-          text: 'Koordinat lokasi saat ini berhasil diisikan. Klik Simpan untuk menerapkan.',
-        });
-      },
-      () => {
-        setLocatingGps(false);
-        setProfileMsg({
-          type: 'err',
-          text: 'Gagal membaca GPS perangkat. Pastikan izin lokasi browser aktif.',
-        });
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+    try {
+      const pos = await getCurrentPositionResilient();
+      setLatitude(pos.coords.latitude.toFixed(8));
+      setLongitude(pos.coords.longitude.toFixed(8));
+      setProfileMsg({
+        type: 'ok',
+        text: `Koordinat lokasi saat ini berhasil diisikan (akurasi ±${Math.round(
+          pos.coords.accuracy
+        )} m). Klik Simpan untuk menerapkan.`,
+      });
+    } catch (err) {
+      setProfileMsg({
+        type: 'err',
+        text: formatGeolocationError(err),
+      });
+    } finally {
+      setLocatingGps(false);
+    }
   };
 
   const handleSaveSchoolAndPrincipal = async (e: React.FormEvent) => {
@@ -398,21 +439,27 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
     e.preventDefault();
     setTeacherMsg(null);
     if (!teacherEmail.includes('@') || teacherName.trim().length < 2) {
-      setTeacherMsg({ type: 'err', text: 'Masukkan email Google dan nama guru yang valid.' });
+      setTeacherMsg({ type: 'err', text: 'Masukkan email Google dan nama pengguna yang valid.' });
       return;
     }
+    setSavingTeacher(true);
     try {
       await addAuthorizedTeacher(teacherEmail, teacherName);
       const updated = await listAuthorizedTeachers();
       setTeachers(updated);
       setTeacherEmail('');
       setTeacherName('');
-      setTeacherMsg({ type: 'ok', text: 'Akses admin Google berhasil ditambahkan.' });
+      setTeacherMsg({
+        type: 'ok',
+        text: 'Akun Google Admin / Guru Pamong berhasil didaftarkan untuk login dari perangkat berbeda.',
+      });
     } catch (err) {
       setTeacherMsg({
         type: 'err',
         text: err instanceof Error ? err.message : 'Gagal menambahkan akses akun.',
       });
+    } finally {
+      setSavingTeacher(false);
     }
   };
 
@@ -424,6 +471,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
     setStuProdi('');
     setStuSupervisorId('');
     setStuSupervisor('');
+    setStuLoginEmail('');
     setStuPin('');
   };
 
@@ -435,6 +483,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
     setStuProdi(s.prodiCampus);
     setStuSupervisorId(matchedSup?.id || s.supervisorId || '');
     setStuSupervisor(matchedSup?.fullName || s.supervisorName);
+    setStuLoginEmail(s.loginEmail || '');
     setStuPin('');
     setStudentMsg(null);
   };
@@ -453,6 +502,11 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
     }
     if (stuProdi.trim().length < 2 || stuSupervisor.trim().length < 2) {
       setStudentMsg({ type: 'err', text: 'Prodi/Kampus dan Guru Pamong wajib dipilih/diisi.' });
+      return;
+    }
+    const cleanEmail = stuLoginEmail.trim().toLowerCase();
+    if (cleanEmail && (!cleanEmail.includes('@') || !cleanEmail.includes('.'))) {
+      setStudentMsg({ type: 'err', text: 'Format email Google mahasiswa tidak valid.' });
       return;
     }
     if (!editingStudentId && !/^\d{4}$/.test(stuPin.trim())) {
@@ -479,6 +533,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
           prodiCampus: stuProdi,
           supervisorId: matchedByChoice?.id || '',
           supervisorName: matchedByChoice?.fullName || stuSupervisor,
+          loginEmail: cleanEmail,
           newPin: stuPin.trim() || undefined,
         });
         setStudentMsg({ type: 'ok', text: `Data mahasiswa ${stuName.trim()} berhasil diperbarui.` });
@@ -489,6 +544,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
           prodiCampus: stuProdi,
           supervisorId: matchedByChoice?.id || undefined,
           supervisorName: matchedByChoice?.fullName || stuSupervisor,
+          loginEmail: cleanEmail,
           pin: stuPin.trim(),
         });
         setStudentMsg({ type: 'ok', text: 'Mahasiswa baru berhasil ditambahkan ke Master Data.' });
@@ -580,6 +636,99 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
     }
   };
 
+  const handleSaveStudentLoginEmail = async (student: StudentRecord) => {
+    const draft = (studentEmailDrafts[student.id] ?? student.loginEmail ?? '').trim().toLowerCase();
+    setSavingStuEmailId(student.id);
+    setStuAccessMsg(null);
+    try {
+      await updateStudentLoginEmail(student.id, draft);
+      setStuAccessMsg({
+        type: 'ok',
+        text: draft
+          ? `Email login ${student.fullName} (${draft}) tersimpan.`
+          : `Email login ${student.fullName} dikosongkan.`,
+      });
+    } catch (err) {
+      setStuAccessMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal menyimpan email login mahasiswa.',
+      });
+    } finally {
+      setSavingStuEmailId(null);
+    }
+  };
+
+  const handleExportBackup = async () => {
+    setExportingBackup(true);
+    setBackupNotice(null);
+    try {
+      const { fileName, backup } = await exportPortalBackupJson(userEmail);
+      setBackupNotice({
+        type: 'ok',
+        text: `File backup "${fileName}" berhasil diunduh (${backup.counts.students} mahasiswa, ${backup.counts.supervisors} pamong, ${backup.counts.journals} jurnal, ${backup.counts.attendances} absensi).`,
+      });
+    } catch (err) {
+      setBackupNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal membuat file backup data.',
+      });
+    } finally {
+      setExportingBackup(false);
+    }
+  };
+
+  const handleSelectBackupFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBackupNotice(null);
+    setRestoreReport(null);
+    setConfirmingRestore(false);
+    try {
+      const text = await file.text();
+      const parsed = parseBackupFile(text);
+      setParsedBackup(parsed);
+      setRestoreFileName(file.name);
+    } catch (err) {
+      setParsedBackup(null);
+      setRestoreFileName('');
+      setBackupNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'File backup tidak valid.',
+      });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleRunRestore = async () => {
+    if (!parsedBackup) return;
+    setRestoring(true);
+    setBackupNotice(null);
+    setRestoreReport(null);
+    setRestoreProgress('Memulai proses restore...');
+    try {
+      const report = await restorePortalBackup(parsedBackup, restoreOptions, (msg) => {
+        setRestoreProgress(msg);
+      });
+      const updatedTeachers = await listAuthorizedTeachers().catch(() => teachers);
+      setTeachers(updatedTeachers);
+      setRestoreReport(report);
+      setConfirmingRestore(false);
+      setBackupNotice({
+        type: 'ok',
+        text: 'Proses restore data dari file backup selesai dijalankan.',
+      });
+    } catch (err) {
+      setBackupNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal memulihkan data dari file backup.',
+      });
+    } finally {
+      setRestoring(false);
+      setRestoreProgress('');
+    }
+  };
+
   const subTabs: {
     id: MasterSection;
     label: string;
@@ -634,6 +783,24 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
       activeTile: 'bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-sm',
       activeCard: 'bg-white border-amber-600/40 ring-2 ring-amber-600/15 shadow-sm text-slate-900',
     },
+    {
+      id: 'akses',
+      label: 'Akses Login',
+      caption: `${teachers.length} Akun Guru`,
+      icon: <LoginDeviceDuotoneIcon className="w-5 h-5" />,
+      idleTile: 'bg-cyan-50 text-cyan-700',
+      activeTile: 'bg-gradient-to-br from-cyan-600 to-blue-600 text-white shadow-sm',
+      activeCard: 'bg-white border-cyan-600/40 ring-2 ring-cyan-600/15 shadow-sm text-slate-900',
+    },
+    {
+      id: 'backup',
+      label: 'Backup & Restore',
+      caption: 'File JSON',
+      icon: <BackupRestoreDuotoneIcon className="w-5 h-5" />,
+      idleTile: 'bg-rose-50 text-rose-600',
+      activeTile: 'bg-gradient-to-br from-rose-600 to-pink-600 text-white shadow-sm',
+      activeCard: 'bg-white border-rose-600/40 ring-2 ring-rose-600/15 shadow-sm text-slate-900',
+    },
   ];
 
   return (
@@ -684,7 +851,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
         </div>
 
         {/* Sub-menu Switcher with Eye-Catching Duotone Icon Tiles */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-1">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 pt-1">
           {subTabs.map((item) => {
             const active = section === item.id;
             return (
@@ -1219,75 +1386,74 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
           </div>
 
           {/* Otorisasi Email Akun Google Admin / Guru Pamong */}
-          {isPrimaryAdmin && (
-            <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Otorisasi Akun Google Admin & Guru Pamong
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Daftarkan akun Google (Gmail / belajar.id) Guru Pamong agar dapat mengakses Menu Master Data dan memvalidasi jurnal dari perangkat masing-masing.
-                </p>
-              </div>
-              <form
-                onSubmit={handleAddAuthorizedTeacher}
-                className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Otorisasi Akun Google Admin & Guru Pamong (Perangkat Berbeda)
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Daftarkan nama dan email Google (Gmail / belajar.id) agar dapat mengakses Master Data dan memvalidasi jurnal dari HP/laptop masing-masing.
+              </p>
+            </div>
+            <form
+              onSubmit={handleAddAuthorizedTeacher}
+              className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+            >
+              <input
+                type="email"
+                value={teacherEmail}
+                onChange={(e) => setTeacherEmail(e.target.value)}
+                placeholder="email.pamong@gmail.com"
+                className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+              <input
+                type="text"
+                value={teacherName}
+                onChange={(e) => setTeacherName(e.target.value)}
+                placeholder="Nama Guru Pamong / Admin"
+                className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+              <button
+                type="submit"
+                disabled={savingTeacher}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-60"
               >
-                <input
-                  type="email"
-                  value={teacherEmail}
-                  onChange={(e) => setTeacherEmail(e.target.value)}
-                  placeholder="email.pamong@gmail.com"
-                  className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-                <input
-                  type="text"
-                  value={teacherName}
-                  onChange={(e) => setTeacherName(e.target.value)}
-                  placeholder="Nama Guru Pamong"
-                  className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm"
-                />
-                <button
-                  type="submit"
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
-                >
-                  Berikan Akses Admin
-                </button>
-              </form>
-              {teacherMsg && (
-                <p
-                  className={`text-xs font-medium ${
-                    teacherMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-700'
-                  }`}
-                >
-                  {teacherMsg.text}
-                </p>
-              )}
-              {teachers.length > 0 && (
-                <div className="divide-y divide-slate-100 border-t border-slate-100">
-                  {teachers.map((t) => (
-                    <div key={t.id} className="py-2.5 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="font-semibold text-slate-900">{t.name}</span>
-                        <span className="mx-2 text-slate-400">·</span>
-                        <span className="font-mono text-slate-600">{t.email}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await removeAuthorizedTeacher(t.email);
-                          setTeachers((prev) => prev.filter((item) => item.email !== t.email));
-                        }}
-                        className="text-red-700 hover:underline font-medium"
-                      >
-                        Cabut
-                      </button>
+                {savingTeacher ? 'Menyimpan...' : 'Daftarkan Akun Login'}
+              </button>
+            </form>
+            {teacherMsg && (
+              <p
+                className={`text-xs font-medium ${
+                  teacherMsg.type === 'ok' ? 'text-emerald-700' : 'text-red-700'
+                }`}
+              >
+                {teacherMsg.text}
+              </p>
+            )}
+            {teachers.length > 0 && (
+              <div className="divide-y divide-slate-100 border-t border-slate-100">
+                {teachers.map((t) => (
+                  <div key={t.id} className="py-2.5 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-semibold text-slate-900">{t.name}</span>
+                      <span className="mx-2 text-slate-400">·</span>
+                      <span className="font-mono text-slate-600">{t.email}</span>
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await removeAuthorizedTeacher(t.email);
+                        setTeachers((prev) => prev.filter((item) => item.email !== t.email));
+                      }}
+                      className="text-red-700 hover:underline font-medium"
+                    >
+                      Cabut
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       )}
 
@@ -1412,6 +1578,19 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Email Google Mahasiswa (Untuk Login di Perangkat Berbeda)
+                </label>
+                <input
+                  type="email"
+                  value={stuLoginEmail}
+                  onChange={(e) => setStuLoginEmail(e.target.value)}
+                  placeholder="Contoh: mahasiswa@gmail.com (opsional)"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
                   {editingStudentId
                     ? 'PIN Baru 4 Digit (Kosongkan jika tidak diubah)'
                     : 'PIN Akses Mahasiswa (4 Digit)'}
@@ -1527,6 +1706,11 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
                         <p className="text-xs text-slate-500">
                           NIM <span className="font-mono">{s.nim}</span> · {s.prodiCampus}
                         </p>
+                        {s.loginEmail && (
+                          <p className="text-[11px] text-cyan-800 font-mono mt-0.5 truncate">
+                            Email Login: {s.loginEmail}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
@@ -1877,6 +2061,435 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
               </div>
             </section>
           )}
+        </div>
+      )}
+
+      {/* SECTION 6: AKSES LOGIN PERANGKAT (EMAIL & NAMA) */}
+      {section === 'akses' && (
+        <div className="space-y-6">
+          {/* Panel 1: Admin & Guru Pamong */}
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-start gap-2.5 border-b border-slate-100 pb-4">
+              <Mail className="w-5 h-5 text-cyan-700 shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Data Email & Nama Login Guru Pamong / Admin (Lintas Perangkat)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Tambahkan nama dan email Google untuk setiap perangkat Guru Pamong/Admin agar bisa login langsung ke Panel Pamong & Master Data.
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleAddAuthorizedTeacher}
+              className="grid grid-cols-1 sm:grid-cols-12 gap-3"
+            >
+              <div className="sm:col-span-5">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Nama Lengkap Pengguna
+                </label>
+                <input
+                  type="text"
+                  value={teacherName}
+                  onChange={(e) => setTeacherName(e.target.value)}
+                  placeholder="Contoh: Ibu Siti Aminah, S.Pd."
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-600"
+                />
+              </div>
+              <div className="sm:col-span-5">
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Email Google (Gmail / belajar.id)
+                </label>
+                <input
+                  type="email"
+                  value={teacherEmail}
+                  onChange={(e) => setTeacherEmail(e.target.value)}
+                  placeholder="contoh: guru.pamong@gmail.com"
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-cyan-600"
+                />
+              </div>
+              <div className="sm:col-span-2 flex items-end">
+                <button
+                  type="submit"
+                  disabled={savingTeacher}
+                  className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-700 text-white text-xs sm:text-sm font-semibold hover:bg-cyan-800 disabled:opacity-60 whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{savingTeacher ? 'Menyimpan...' : 'Tambah'}</span>
+                </button>
+              </div>
+            </form>
+
+            {teacherMsg && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-medium ${
+                  teacherMsg.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-red-50 border-red-200 text-red-800'
+                }`}
+              >
+                {teacherMsg.text}
+              </div>
+            )}
+
+            <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+                <div>
+                  <p className="text-xs font-bold text-slate-900">Admin Utama Sistem</p>
+                  <p className="text-xs font-mono text-slate-600">
+                    {PORTAL_CONFIG.primaryAdminEmail}
+                  </p>
+                </div>
+                <span className="text-[11px] font-semibold text-cyan-800">Aktif Permanen</span>
+              </div>
+              {teachers.length === 0 ? (
+                <p className="p-4 text-xs text-slate-500">
+                  Belum ada akun Guru Pamong/Admin tambahan yang didaftarkan.
+                </p>
+              ) : (
+                teachers.map((t) => (
+                  <div
+                    key={t.id}
+                    className="px-4 py-3 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900 truncate">{t.name}</p>
+                      <p className="font-mono text-slate-600 truncate">{t.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await removeAuthorizedTeacher(t.email);
+                        setTeachers((prev) => prev.filter((item) => item.email !== t.email));
+                      }}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 font-semibold hover:bg-red-100 shrink-0"
+                    >
+                      Hapus Akses
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          {/* Panel 2: Email Login Mahasiswa per Perangkat */}
+          <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-start gap-2.5 border-b border-slate-100 pb-4">
+              <Users className="w-5 h-5 text-blue-700 shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Email & Nama Login Mahasiswa (Per HP / Perangkat Berbeda)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Isikan email Google milik masing-masing mahasiswa. Ketika mahasiswa login dari HP/perangkat berbeda memakai email tersebut, portal otomatis mengenali akunnya.
+                </p>
+              </div>
+            </div>
+
+            {stuAccessMsg && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-medium ${
+                  stuAccessMsg.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-red-50 border-red-200 text-red-800'
+                }`}
+              >
+                {stuAccessMsg.text}
+              </div>
+            )}
+
+            {students.length === 0 ? (
+              <p className="p-4 text-xs text-slate-500 border border-dashed border-slate-200 rounded-xl text-center">
+                Belum ada data mahasiswa di Master Data.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                {students.map((s) => {
+                  const val = studentEmailDrafts[s.id] ?? s.loginEmail ?? '';
+                  const isSaving = savingStuEmailId === s.id;
+                  return (
+                    <div
+                      key={s.id}
+                      className="p-3.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 sm:w-64 shrink-0">
+                        <p className="text-sm font-semibold text-slate-900 truncate">{s.fullName}</p>
+                        <p className="text-xs font-mono text-slate-500">NIM {s.nim}</p>
+                      </div>
+                      <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                        <input
+                          type="email"
+                          value={val}
+                          onChange={(e) =>
+                            setStudentEmailDrafts((prev) => ({ ...prev, [s.id]: e.target.value }))
+                          }
+                          placeholder="email.mahasiswa@gmail.com"
+                          aria-label={`Email login untuk ${s.fullName}`}
+                          className="flex-1 min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                        />
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => handleSaveStudentLoginEmail(s)}
+                          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap shrink-0"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>{isSaving ? 'Menyimpan...' : 'Simpan Email'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* SECTION 7: BACKUP & RESTORE DATA */}
+      {section === 'backup' && (
+        <div className="space-y-6">
+          {backupNotice && (
+            <div
+              className={`p-3.5 rounded-xl border text-xs sm:text-sm font-medium flex items-start gap-2.5 ${
+                backupNotice.type === 'ok'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-red-50 border-red-200 text-red-800'
+              }`}
+            >
+              {backupNotice.type === 'ok' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              ) : (
+                <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              )}
+              <span>{backupNotice.text}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {/* Backup Card */}
+            <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-start gap-3 border-b border-slate-100 pb-4">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+                  <Download className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    Backup Seluruh Data Aplikasi
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Unduh cadangan lengkap seluruh data portal ke dalam 1 file JSON aman di komputer/HP Anda.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 space-y-1.5">
+                <p className="font-semibold text-slate-900">Isi Paket Backup:</p>
+                <p className="font-mono tabular-nums">
+                  • Profil Sekolah, GPS & Kepala Sekolah ({schoolProfile.schoolName})
+                </p>
+                <p className="font-mono tabular-nums">
+                  • Guru Pamong ({supervisors.length} data) & Mahasiswa ({students.length} data)
+                </p>
+                <p className="font-mono tabular-nums">
+                  • Akun Login Guru/Admin ({teachers.length} akun) & Bobot Penilaian
+                </p>
+                <p>• Seluruh Jurnal Kegiatan Harian & Log Absensi Wajah/GPS</p>
+              </div>
+
+              <button
+                type="button"
+                disabled={exportingBackup}
+                onClick={handleExportBackup}
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 disabled:bg-slate-300 transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                <span>{exportingBackup ? 'Mengunduh Backup...' : 'Download File Backup (.json)'}</span>
+              </button>
+            </section>
+
+            {/* Restore Card */}
+            <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-start gap-3 border-b border-slate-100 pb-4">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                  <Upload className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    Restore Data dari File Backup
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Pilih file <span className="font-mono">.json</span> hasil backup untuk memulihkan data ke database portal.
+                  </p>
+                </div>
+              </div>
+
+              <label className="block cursor-pointer border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl p-5 text-center bg-slate-50/70 hover:bg-blue-50/30 transition-colors">
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleSelectBackupFile}
+                  className="hidden"
+                />
+                <FileJson className="w-7 h-7 text-slate-600 mx-auto mb-2" />
+                <p className="text-sm font-semibold text-slate-900">
+                  {restoreFileName || 'Pilih File Backup (.json)'}
+                </p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Ketuk di sini untuk memilih file cadangan dari penyimpanan perangkat
+                </p>
+              </label>
+
+              {parsedBackup && (
+                <div className="space-y-4 pt-1">
+                  <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 text-xs space-y-1.5">
+                    <p className="font-bold text-slate-900">Pratinjau Isi Backup:</p>
+                    <p className="text-slate-700">
+                      Dibuat: <span className="font-mono">{parsedBackup.exportedAt.slice(0, 19).replace('T', ' ')}</span> · Oleh: <span className="font-mono">{parsedBackup.exportedBy}</span>
+                    </p>
+                    <p className="font-mono tabular-nums text-slate-800">
+                      {parsedBackup.counts.supervisors} Pamong · {parsedBackup.counts.students} Mahasiswa · {parsedBackup.counts.authorizedTeachers} Akun Guru · {parsedBackup.counts.journals} Jurnal · {parsedBackup.counts.attendances} Absensi
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 text-xs">
+                    <p className="font-semibold text-slate-700">Pilih Data yang Dipulihkan:</p>
+                    <label className="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 bg-white">
+                      <input
+                        type="checkbox"
+                        checked={restoreOptions.includeMaster}
+                        onChange={(e) =>
+                          setRestoreOptions((prev) => ({
+                            ...prev,
+                            includeMaster: e.target.checked,
+                          }))
+                        }
+                        className="w-4 h-4 accent-blue-700"
+                      />
+                      <span>Master Data (Sekolah, Bobot Nilai, Guru Pamong, Mahasiswa)</span>
+                    </label>
+                    <label className="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 bg-white">
+                      <input
+                        type="checkbox"
+                        checked={restoreOptions.includeAccess}
+                        onChange={(e) =>
+                          setRestoreOptions((prev) => ({
+                            ...prev,
+                            includeAccess: e.target.checked,
+                          }))
+                        }
+                        className="w-4 h-4 accent-blue-700"
+                      />
+                      <span>Daftar Akun Login Google Admin/Pamong</span>
+                    </label>
+                    <label className="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 bg-white">
+                      <input
+                        type="checkbox"
+                        checked={restoreOptions.includeJournals}
+                        onChange={(e) =>
+                          setRestoreOptions((prev) => ({
+                            ...prev,
+                            includeJournals: e.target.checked,
+                          }))
+                        }
+                        className="w-4 h-4 accent-blue-700"
+                      />
+                      <span>Jurnal Kegiatan Harian</span>
+                    </label>
+                    <label className="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 bg-white">
+                      <input
+                        type="checkbox"
+                        checked={restoreOptions.includeAttendances}
+                        onChange={(e) =>
+                          setRestoreOptions((prev) => ({
+                            ...prev,
+                            includeAttendances: e.target.checked,
+                          }))
+                        }
+                        className="w-4 h-4 accent-blue-700"
+                      />
+                      <span>Log Absensi Wajah & GPS (Hanya data baru)</span>
+                    </label>
+                  </div>
+
+                  {!confirmingRestore ? (
+                    <button
+                      type="button"
+                      disabled={
+                        restoring ||
+                        (!restoreOptions.includeMaster &&
+                          !restoreOptions.includeAccess &&
+                          !restoreOptions.includeJournals &&
+                          !restoreOptions.includeAttendances)
+                      }
+                      onClick={() => setConfirmingRestore(true)}
+                      className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-rose-700 text-white text-sm font-semibold hover:bg-rose-800 disabled:bg-slate-300"
+                    >
+                      <Upload className="w-4 h-4" />
+                      <span>Pulihkan Data Sekarang</span>
+                    </button>
+                  ) : (
+                    <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 space-y-3">
+                      <div className="flex items-start gap-2.5 text-amber-950 text-xs">
+                        <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                        <p className="leading-relaxed">
+                          Data dengan ID yang sama pada Master Data & Jurnal akan diperbarui sesuai file backup. Lanjutkan proses restore?
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={restoring}
+                          onClick={() => setConfirmingRestore(false)}
+                          className="min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          disabled={restoring}
+                          onClick={handleRunRestore}
+                          className="min-h-[42px] px-3 py-2 rounded-xl bg-rose-700 text-white text-xs font-semibold hover:bg-rose-800 disabled:opacity-60"
+                        >
+                          {restoring ? 'Memulihkan...' : 'Ya, Mulai Restore'}
+                        </button>
+                      </div>
+                      {restoreProgress && (
+                        <p className="text-[11px] font-medium text-amber-900">{restoreProgress}</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {restoreReport && (
+                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-1">
+                  <p className="font-bold">Ringkasan Hasil Restore:</p>
+                  <p className="font-mono tabular-nums">
+                    • Master Data dipulihkan: {restoreReport.createdOrUpdatedMaster} item
+                  </p>
+                  <p className="font-mono tabular-nums">
+                    • Akun Login Guru ditambahkan: {restoreReport.createdOrUpdatedAccess} (dilewati ada: {restoreReport.skippedExistingAccess})
+                  </p>
+                  <p className="font-mono tabular-nums">
+                    • Jurnal dipulihkan: {restoreReport.createdOrUpdatedJournals} entri
+                  </p>
+                  <p className="font-mono tabular-nums">
+                    • Log Absensi ditambahkan: {restoreReport.createdAttendances} (dilewati ada: {restoreReport.skippedExistingAttendances})
+                  </p>
+                  {restoreReport.warnings.length > 0 && (
+                    <div className="pt-1.5 border-t border-emerald-200/80 text-amber-900 space-y-0.5">
+                      <p className="font-semibold">Catatan ({restoreReport.warnings.length}):</p>
+                      {restoreReport.warnings.slice(0, 5).map((w, i) => (
+                        <p key={i}>- {w}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
         </div>
       )}
     </div>

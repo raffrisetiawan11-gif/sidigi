@@ -106,6 +106,7 @@ export interface StudentRecord {
   prodiCampus: string;
   supervisorId?: string;
   supervisorName: string;
+  loginEmail?: string;
   pinHash: string;
   teachingScore: number;
   customScores?: Record<string, number>;
@@ -142,6 +143,7 @@ export interface JournalRecord {
   studentNim: string;
   activityDate: string;
   category: JournalCategory;
+  categories?: JournalCategory[];
   description: string;
   photoDataUrl: string;
   status: JournalStatus;
@@ -173,4 +175,15 @@ export interface StudentGradeSummary {
   aspectScores: Record<string, number>;
   finalScore: number;
   letterGrade: 'A' | 'B' | 'C' | 'D';
+}
+
+export interface StudentAttendanceSummary {
+  student: StudentRecord;
+  totalCheckIn: number;
+  onTimeCount: number;
+  lateCount: number;
+  checkOutCount: number;
+  normalCheckOutCount: number;
+  pswCount: number;
+  onTimePercent: number;
 }

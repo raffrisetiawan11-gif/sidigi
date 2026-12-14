@@ -40,7 +40,8 @@
   }
 
   body.printing-journal #root,
-  body.printing-grade #root {
+  body.printing-grade #root,
+  body.printing-attendance #root {
     display: none !important;
   }
 }

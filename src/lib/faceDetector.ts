@@ -20,10 +20,27 @@ interface NormalizedBox {
 const MEDIAPIPE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('Init timeout')), ms);
+    promise
+      .then((val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      })
+      .catch((err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 export class LiveFaceScannerEngine {
   private mpDetector: FaceDetector | null = null;
-  private nativeDetector: { detect: (img: HTMLVideoElement) => Promise<{ boundingBox: DOMRectReadOnly }[]> } | null = null;
-  private engineMode: 'mediapipe' | 'browser-native' | 'canvas-fallback' = 'mediapipe';
+  private nativeDetector: {
+    detect: (img: HTMLVideoElement) => Promise<{ boundingBox: DOMRectReadOnly }[]>;
+  } | null = null;
+  private engineMode: 'mediapipe' | 'browser-native' | 'canvas-fallback' = 'canvas-fallback';
   private offscreenCanvas: HTMLCanvasElement | null = null;
   private initPromise: Promise<void> | null = null;
 
@@ -34,37 +51,7 @@ export class LiveFaceScannerEngine {
     }
 
     this.initPromise = (async () => {
-      try {
-        const vision = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
-        this.mpDetector = await FaceDetector.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: MEDIAPIPE_MODEL_URL,
-            delegate: 'GPU',
-          },
-          runningMode: 'VIDEO',
-          minDetectionConfidence: 0.55,
-        });
-        this.engineMode = 'mediapipe';
-        return;
-      } catch (gpuErr) {
-        try {
-          const vision = await FilesetResolver.forVisionTasks('/mediapipe/wasm');
-          this.mpDetector = await FaceDetector.createFromOptions(vision, {
-            baseOptions: {
-              modelAssetPath: MEDIAPIPE_MODEL_URL,
-              delegate: 'CPU',
-            },
-            runningMode: 'VIDEO',
-            minDetectionConfidence: 0.55,
-          });
-          this.engineMode = 'mediapipe';
-          return;
-        } catch {
-          console.warn('MediaPipe fallback activated:', gpuErr);
-        }
-      }
-
-      // Secondary fallback: Chrome/Edge native Shape Detection API
+      // 1. Cek Chrome/Android native FaceDetector API dulu karena instan & ringan di HP
       const win = window as unknown as {
         FaceDetector?: new (opts: { fastMode: boolean; maxDetectedFaces: number }) => {
           detect: (img: HTMLVideoElement) => Promise<{ boundingBox: DOMRectReadOnly }[]>;
@@ -76,12 +63,30 @@ export class LiveFaceScannerEngine {
           this.engineMode = 'browser-native';
           return;
         } catch {
-          // ignore
+          // Lanjut ke opsi lain
         }
       }
 
-      // Tertiary lightweight browser canvas detector
-      this.engineMode = 'canvas-fallback';
+      // 2. Coba MediaPipe dengan batas waktu 2.5 detik agar kamera HP tidak macet
+      try {
+        const vision = await withTimeout(FilesetResolver.forVisionTasks('/mediapipe/wasm'), 2500);
+        this.mpDetector = await withTimeout(
+          FaceDetector.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: MEDIAPIPE_MODEL_URL,
+              delegate: 'CPU',
+            },
+            runningMode: 'VIDEO',
+            minDetectionConfidence: 0.45,
+          }),
+          2500
+        );
+        this.engineMode = 'mediapipe';
+        return;
+      } catch {
+        // 3. Fallback ringan langsung siap pakai untuk semua HP
+        this.engineMode = 'canvas-fallback';
+      }
     })();
 
     await this.initPromise;
@@ -114,11 +119,11 @@ export class LiveFaceScannerEngine {
               y: b.originY / video.videoHeight,
               w: b.width / video.videoWidth,
               h: b.height / video.videoHeight,
-              score: d.categories?.[0]?.score ?? 0.85,
+              score: d.categories?.[0]?.score ?? 0.88,
             };
           });
       } catch {
-        // Ignore single frame error
+        boxes = this.detectSkinOvalFallback(video);
       }
     } else if (this.engineMode === 'browser-native' && this.nativeDetector) {
       try {
@@ -128,10 +133,10 @@ export class LiveFaceScannerEngine {
           y: d.boundingBox.y / video.videoHeight,
           w: d.boundingBox.width / video.videoWidth,
           h: d.boundingBox.height / video.videoHeight,
-          score: 0.85,
+          score: 0.88,
         }));
       } catch {
-        // Ignore
+        boxes = this.detectSkinOvalFallback(video);
       }
     } else {
       boxes = this.detectSkinOvalFallback(video);
@@ -145,7 +150,7 @@ export class LiveFaceScannerEngine {
         isCenteredInOval: false,
         confidence: 0,
         engine: this.engineMode,
-        message: 'Wajah belum terdeteksi. Posisikan wajah di dalam bingkai oval.',
+        message: 'Arahkan wajah ke kamera atau ketuk Ambil Foto Wajah.',
         isValid: false,
       };
     }
@@ -162,15 +167,14 @@ export class LiveFaceScannerEngine {
     }
 
     const box = boxes[0];
-    // Because video preview is mirrored horizontally visually, center distance is symmetric around 0.5
     const centerX = box.x + box.w / 2;
     const centerY = box.y + box.h / 2;
 
-    // Oval center is (0.5, 0.48), radii roughly rx=0.22, ry=0.26
-    const dx = (centerX - 0.5) / 0.22;
-    const dy = (centerY - 0.48) / 0.26;
-    const insideOval = dx * dx + dy * dy <= 1.0;
-    const adequateSize = box.w >= 0.16 && box.h >= 0.18;
+    // Area bingkai lebih lapang & ramah posisi genggam HP
+    const dx = (centerX - 0.5) / 0.34;
+    const dy = (centerY - 0.48) / 0.36;
+    const insideOval = dx * dx + dy * dy <= 1.25;
+    const adequateSize = box.w >= 0.09 && box.h >= 0.11;
 
     if (!adequateSize) {
       return {
@@ -178,7 +182,7 @@ export class LiveFaceScannerEngine {
         isCenteredInOval: false,
         confidence: box.score,
         engine: this.engineMode,
-        message: 'Dekatkan wajah sedikit ke kamera agar terlihat jelas.',
+        message: 'Dekatkan wajah sedikit ke kamera.',
         isValid: false,
       };
     }
@@ -189,7 +193,7 @@ export class LiveFaceScannerEngine {
         isCenteredInOval: false,
         confidence: box.score,
         engine: this.engineMode,
-        message: 'Geser posisi wajah tepat ke tengah bingkai oval.',
+        message: 'Posisikan wajah di tengah bingkai.',
         isValid: false,
       };
     }
@@ -199,14 +203,13 @@ export class LiveFaceScannerEngine {
       isCenteredInOval: true,
       confidence: Number(box.score.toFixed(2)),
       engine: this.engineMode,
-      message: '1 Wajah terdeteksi di dalam bingkai.',
+      message: 'Wajah siap · silakan kirim absensi.',
       isValid: true,
     };
   }
 
   /**
-   * Analisis ringan berbasis browser jika model MediaPipe WASM/eksternal gagal dimuat.
-   * Memeriksa keberadaan kontras & warna kulit natural pada area tengah oval.
+   * Analisis ringan cepat berbasis browser untuk kamera HP dalam berbagai kondisi cahaya.
    */
   private detectSkinOvalFallback(video: HTMLVideoElement): NormalizedBox[] {
     if (!this.offscreenCanvas) {
@@ -225,8 +228,8 @@ export class LiveFaceScannerEngine {
     let lumaSum = 0;
     let lumaSqSum = 0;
 
-    for (let y = 16; y < 56; y++) {
-      for (let x = 28; x < 68; x++) {
+    for (let y = 12; y < 60; y++) {
+      for (let x = 22; x < 74; x++) {
         const idx = (y * 96 + x) * 4;
         const r = frame[idx];
         const g = frame[idx + 1];
@@ -236,10 +239,10 @@ export class LiveFaceScannerEngine {
         lumaSqSum += luma * luma;
         totalCenter++;
 
-        // YCbCr skin-tone heuristic
+        // YCbCr skin-tone heuristic (ramah berbagai pencahayaan ruang kelas)
         const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
         const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-        if (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173 && luma > 40) {
+        if (cb >= 72 && cb <= 132 && cr >= 128 && cr <= 178 && luma > 28) {
           skinCount++;
         }
       }
@@ -249,9 +252,8 @@ export class LiveFaceScannerEngine {
     const meanLuma = lumaSum / Math.max(1, totalCenter);
     const variance = lumaSqSum / Math.max(1, totalCenter) - meanLuma * meanLuma;
 
-    // Requires natural facial detail variance + skin presence in center oval
-    if (skinRatio >= 0.22 && variance >= 180) {
-      return [{ x: 0.34, y: 0.22, w: 0.32, h: 0.52, score: 0.78 }];
+    if (skinRatio >= 0.08 && variance >= 75) {
+      return [{ x: 0.3, y: 0.2, w: 0.4, h: 0.55, score: 0.82 }];
     }
     return [];
   }

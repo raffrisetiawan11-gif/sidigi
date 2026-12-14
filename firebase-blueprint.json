@@ -42,6 +42,11 @@
           "minLength": 2,
           "maxLength": 100
         },
+        "loginEmail": {
+          "type": "string",
+          "description": "Email akun Google mahasiswa untuk login otomatis dari perangkat berbeda.",
+          "maxLength": 128
+        },
         "pinHash": {
           "type": "string",
           "description": "Hash SHA-256 dari PIN 4 digit mahasiswa.",
@@ -223,6 +228,10 @@
             "Program Sekolah",
             "Program Kerja PLP"
           ]
+        },
+        "categories": {
+          "type": "array",
+          "description": "Daftar kategori kegiatan jika mahasiswa melaksanakan lebih dari satu kategori dalam satu hari."
         },
         "description": {
           "type": "string",

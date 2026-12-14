@@ -27,6 +27,7 @@ import {
   type JournalStatus,
   type PunctualityStatus,
   type SchoolProfileRecord,
+  type StudentAttendanceSummary,
   type StudentGradeSummary,
   type StudentRecord,
   type SupervisorRecord,
@@ -274,7 +275,7 @@ export function subscribeAttendances(
 ): Unsubscribe {
   const path = 'attendances';
   const q = isAdmin
-    ? query(collection(db, path), orderBy('createdAt', 'desc'), limit(250))
+    ? query(collection(db, path), orderBy('createdAt', 'desc'), limit(400))
     : query(collection(db, path), where('submittedByUid', '==', uid), limit(150));
 
   return onSnapshot(
@@ -380,10 +381,83 @@ export async function createAttendanceRecord(payload: {
   }
 }
 
+export async function updateAttendanceByAdmin(
+  attendanceId: string,
+  payload: {
+    student: StudentRecord;
+    type: AttendanceType;
+    punctualityStatus: PunctualityStatus;
+    dateKey: string;
+    timeLabel: string;
+    distanceMeters: number;
+  }
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Pengguna belum masuk.');
+
+  const cleanDate = payload.dateKey.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+    throw new Error('Format tanggal harus YYYY-MM-DD.');
+  }
+  const cleanTime = payload.timeLabel.trim().slice(0, 16);
+  if (cleanTime.length < 5) {
+    throw new Error('Format jam minimal 5 karakter (mis. 06:55).');
+  }
+  const rawDistance = Number(payload.distanceMeters);
+  if (Number.isNaN(rawDistance)) {
+    throw new Error('Jarak GPS harus berupa angka.');
+  }
+  const clampedDistance = Math.min(5000, Math.max(0, Number(rawDistance.toFixed(1))));
+
+  const path = `attendances/${attendanceId}`;
+  try {
+    await updateDoc(doc(db, 'attendances', attendanceId), {
+      studentId: payload.student.id,
+      studentName: payload.student.fullName.trim().slice(0, 100),
+      studentNim: payload.student.nim.trim().slice(0, 32),
+      type: payload.type,
+      punctualityStatus: payload.punctualityStatus,
+      dateKey: cleanDate,
+      timeLabel: cleanTime,
+      distanceMeters: clampedDistance,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteAttendanceByAdmin(attendanceId: string): Promise<void> {
+  const path = `attendances/${attendanceId}`;
+  try {
+    await deleteDoc(doc(db, 'attendances', attendanceId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+function normalizeJournalCategories(
+  primaryCategory: JournalCategory,
+  categories?: JournalCategory[]
+): { category: JournalCategory; categories: JournalCategory[] } {
+  const deduped = Array.from(
+    new Set(
+      (categories && categories.length > 0 ? categories : [primaryCategory]).filter(
+        Boolean
+      )
+    )
+  ).slice(0, 8);
+  const finalList = deduped.length > 0 ? deduped : [primaryCategory];
+  return {
+    category: finalList[0],
+    categories: finalList,
+  };
+}
+
 export async function createJournalRecord(payload: {
   student: StudentRecord;
   activityDate: string;
   category: JournalCategory;
+  categories?: JournalCategory[];
   description: string;
   photoDataUrl: string;
 }): Promise<string> {
@@ -392,6 +466,7 @@ export async function createJournalRecord(payload: {
 
   const id = makeSafeId('jrn');
   const path = `journals/${id}`;
+  const normalizedCats = normalizeJournalCategories(payload.category, payload.categories);
 
   try {
     await setDoc(doc(db, 'journals', id), {
@@ -400,7 +475,8 @@ export async function createJournalRecord(payload: {
       studentName: payload.student.fullName.slice(0, 100),
       studentNim: payload.student.nim.slice(0, 32),
       activityDate: payload.activityDate,
-      category: payload.category,
+      category: normalizedCats.category,
+      categories: normalizedCats.categories,
       description: payload.description.trim().slice(0, 3000),
       photoDataUrl: payload.photoDataUrl.slice(0, 449999),
       status: 'Menunggu',
@@ -422,15 +498,18 @@ export async function updateStudentJournal(
   payload: {
     activityDate: string;
     category: JournalCategory;
+    categories?: JournalCategory[];
     description: string;
     photoDataUrl: string;
   }
 ): Promise<void> {
   const path = `journals/${journalId}`;
+  const normalizedCats = normalizeJournalCategories(payload.category, payload.categories);
   try {
     await updateDoc(doc(db, 'journals', journalId), {
       activityDate: payload.activityDate,
-      category: payload.category,
+      category: normalizedCats.category,
+      categories: normalizedCats.categories,
       description: payload.description.trim().slice(0, 3000),
       photoDataUrl: payload.photoDataUrl.slice(0, 449999),
       status: 'Menunggu',
@@ -446,6 +525,7 @@ export async function resubmitRevisedJournal(
   payload: {
     activityDate: string;
     category: JournalCategory;
+    categories?: JournalCategory[];
     description: string;
     photoDataUrl: string;
   }
@@ -496,6 +576,7 @@ export async function updateJournalByAdmin(
   payload: {
     activityDate: string;
     category: JournalCategory;
+    categories?: JournalCategory[];
     description: string;
     photoDataUrl?: string;
     status: JournalStatus;
@@ -506,9 +587,11 @@ export async function updateJournalByAdmin(
   if (!user) throw new Error('Pengguna belum masuk.');
 
   const path = `journals/${journalId}`;
+  const normalizedCats = normalizeJournalCategories(payload.category, payload.categories);
   const updateBody: Record<string, unknown> = {
     activityDate: payload.activityDate,
-    category: payload.category,
+    category: normalizedCats.category,
+    categories: normalizedCats.categories,
     description: payload.description.trim().slice(0, 3000),
     status: payload.status,
     feedbackNote: payload.feedbackNote.trim().slice(0, 1500),
@@ -532,6 +615,7 @@ export async function createStudentRecord(payload: {
   prodiCampus: string;
   supervisorId?: string;
   supervisorName: string;
+  loginEmail?: string;
   pin: string;
 }): Promise<string> {
   const user = auth.currentUser;
@@ -540,6 +624,7 @@ export async function createStudentRecord(payload: {
   const id = makeSafeId('mhs');
   const pinHash = await hashStudentPin(id, payload.pin);
   const path = `students/${id}`;
+  const cleanEmail = (payload.loginEmail || '').trim().toLowerCase().slice(0, 128);
 
   try {
     const docData: Record<string, unknown> = {
@@ -548,6 +633,7 @@ export async function createStudentRecord(payload: {
       fullName: payload.fullName.trim().slice(0, 100),
       prodiCampus: payload.prodiCampus.trim().slice(0, 120),
       supervisorName: payload.supervisorName.trim().slice(0, 100),
+      loginEmail: cleanEmail,
       pinHash,
       teachingScore: 0,
       createdByUid: user.uid,
@@ -687,6 +773,7 @@ export async function updateStudentRecord(
     prodiCampus: string;
     supervisorId?: string;
     supervisorName: string;
+    loginEmail?: string;
     newPin?: string;
   }
 ): Promise<void> {
@@ -699,11 +786,33 @@ export async function updateStudentRecord(
     supervisorName: payload.supervisorName.trim().slice(0, 100),
     updatedAt: serverTimestamp(),
   };
+  if (typeof payload.loginEmail === 'string') {
+    updateBody.loginEmail = payload.loginEmail.trim().toLowerCase().slice(0, 128);
+  }
   if (payload.newPin && /^\d{4}$/.test(payload.newPin.trim())) {
     updateBody.pinHash = await hashStudentPin(studentId, payload.newPin.trim());
   }
   try {
     await updateDoc(doc(db, 'students', studentId), updateBody);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateStudentLoginEmail(
+  studentId: string,
+  loginEmail: string
+): Promise<void> {
+  const path = `students/${studentId}`;
+  const cleanEmail = loginEmail.trim().toLowerCase().slice(0, 128);
+  if (cleanEmail && (!cleanEmail.includes('@') || !cleanEmail.includes('.'))) {
+    throw new Error('Format email Google mahasiswa tidak valid.');
+  }
+  try {
+    await updateDoc(doc(db, 'students', studentId), {
+      loginEmail: cleanEmail,
+      updatedAt: serverTimestamp(),
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -1071,6 +1180,53 @@ export function computeGradeSummaries(
       aspectScores,
       finalScore,
       letterGrade,
+    };
+  });
+}
+
+export function computeAttendanceSummaries(
+  students: StudentRecord[],
+  attendances: AttendanceRecord[],
+  dateFrom?: string,
+  dateTo?: string,
+  studentFilterId?: string
+): StudentAttendanceSummary[] {
+  const filteredAttendance = attendances.filter((a) => {
+    if (dateFrom && a.dateKey < dateFrom) return false;
+    if (dateTo && a.dateKey > dateTo) return false;
+    if (studentFilterId && a.studentId !== studentFilterId) return false;
+    return true;
+  });
+
+  const targetStudents = studentFilterId
+    ? students.filter((s) => s.id === studentFilterId)
+    : students;
+
+  return targetStudents.map((student) => {
+    const mine = filteredAttendance.filter((a) => a.studentId === student.id);
+    const checkIns = mine.filter((a) => a.type === 'Absen Masuk');
+    const checkOuts = mine.filter((a) => a.type === 'Absen Pulang');
+
+    const lateCount = checkIns.filter(
+      (a) => a.punctualityStatus === 'TL' || a.punctualityStatus === 'Terlambat'
+    ).length;
+    const onTimeCount = checkIns.length - lateCount;
+    const pswCount = checkOuts.filter((a) => a.punctualityStatus === 'PSW').length;
+    const normalCheckOutCount = checkOuts.length - pswCount;
+    const onTimePercent =
+      checkIns.length === 0
+        ? 0
+        : Number(((onTimeCount / checkIns.length) * 100).toFixed(1));
+
+    return {
+      student,
+      totalCheckIn: checkIns.length,
+      onTimeCount,
+      lateCount,
+      checkOutCount: checkOuts.length,
+      normalCheckOutCount,
+      pswCount,
+      onTimePercent,
     };
   });
 }

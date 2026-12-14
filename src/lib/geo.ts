@@ -93,3 +93,60 @@ export function getOrCreateBrowserDeviceId(): string {
     return 'DEV-BROWSER-LOCAL';
   }
 }
+
+export function formatGeolocationError(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err) {
+    const geoErr = err as GeolocationPositionError;
+    if (geoErr.code === 1) {
+      return 'Izin lokasi ditolak/diblokir browser. Ketuk ikon gembok di bilah alamat → Izinkan Lokasi, lalu klik Perbarui GPS.';
+    }
+    if (geoErr.code === 2) {
+      return 'Sinyal GPS/Lokasi tidak tersedia. Aktifkan Layanan Lokasi (GPS) pada perangkat lalu coba lagi.';
+    }
+    if (geoErr.code === 3) {
+      return 'Waktu pencarian lokasi habis. Pastikan GPS perangkat aktif lalu ketuk Perbarui GPS.';
+    }
+  }
+  return err instanceof Error ? err.message : 'Gagal membaca titik lokasi perangkat.';
+}
+
+/**
+ * Mengambil posisi GPS dengan fallback otomatis dari high-accuracy ke network/low-accuracy
+ * agar tetap berhasil di dalam ruangan, laptop, atau HP dengan sinyal GPS lemah.
+ */
+export function getCurrentPositionResilient(): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      reject(new Error('Browser ini tidak mendukung Geolocation API.'));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      resolve,
+      (firstErr) => {
+        // Jika ditolak izinnya (code 1), tidak perlu retry low-accuracy
+        if (firstErr.code === 1) {
+          reject(firstErr);
+          return;
+        }
+        // Fallback otomatis ke akurasi standar (Wi-Fi/Jaringan seluler + cache singkat)
+        navigator.geolocation.getCurrentPosition(
+          resolve,
+          (secondErr) => {
+            reject(secondErr);
+          },
+          {
+            enableHighAccuracy: false,
+            timeout: 12000,
+            maximumAge: 120000,
+          }
+        );
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 7000,
+        maximumAge: 15000,
+      }
+    );
+  });
+}

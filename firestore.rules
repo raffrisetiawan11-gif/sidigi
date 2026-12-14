@@ -46,7 +46,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'portalCode', 'nim', 'fullName', 'prodiCampus', 'supervisorId', 'supervisorName',
-          'pinHash', 'teachingScore', 'customScores', 'createdByUid', 'createdAt', 'updatedAt'
+          'loginEmail', 'pinHash', 'teachingScore', 'customScores', 'createdByUid', 'createdAt', 'updatedAt'
         ])
         && data.portalCode == 'PPL_KKN_2026'
         && data.nim is string && data.nim.size() >= 3 && data.nim.size() <= 32 && data.nim.matches('^[a-zA-Z0-9._-]+$')
@@ -54,6 +54,7 @@ service cloud.firestore {
         && data.prodiCampus is string && data.prodiCampus.size() >= 2 && data.prodiCampus.size() <= 120
         && (!('supervisorId' in data) || data.supervisorId == '' || isValidId(data.supervisorId))
         && data.supervisorName is string && data.supervisorName.size() >= 2 && data.supervisorName.size() <= 100
+        && (!('loginEmail' in data) || (data.loginEmail is string && data.loginEmail.size() <= 128))
         && data.pinHash is string && data.pinHash.size() == 64 && data.pinHash.matches('^[a-f0-9]{64}$')
         && data.teachingScore is number && data.teachingScore >= 0 && data.teachingScore <= 100
         && (!('customScores' in data) || (data.customScores is map && data.customScores.size() <= 20))
@@ -101,7 +102,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'portalCode', 'studentId', 'studentName', 'studentNim', 'activityDate',
-          'category', 'description', 'photoDataUrl', 'status', 'score',
+          'category', 'categories', 'description', 'photoDataUrl', 'status', 'score',
           'feedbackNote', 'reviewedByEmail', 'submittedByUid', 'createdAt', 'updatedAt'
         ])
         && data.portalCode == 'PPL_KKN_2026'
@@ -119,6 +120,14 @@ service cloud.firestore {
           'Program Kerja KKN',
           'Bimbingan Ekstrakurikuler'
         ]
+        && (!('categories' in data) || (
+          data.categories is list &&
+          data.categories.size() >= 1 &&
+          data.categories.size() <= 8 &&
+          data.categories[0] is string &&
+          data.categories[0].size() >= 3 &&
+          data.categories[0].size() <= 64
+        ))
         && data.description is string && data.description.size() >= 5 && data.description.size() <= 3000
         && data.photoDataUrl is string && data.photoDataUrl.size() >= 32 && data.photoDataUrl.size() <= 450000
         && data.status in ['Menunggu', 'Disetujui', 'Revisi']
@@ -233,18 +242,10 @@ service cloud.firestore {
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && (
-          incoming().diff(existing()).affectedKeys().hasOnly(['teachingScore', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['customScores', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['teachingScore', 'customScores', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['pinHash', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['supervisorId', 'supervisorName', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['nim', 'fullName', 'prodiCampus', 'supervisorName', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['nim', 'fullName', 'prodiCampus', 'supervisorId', 'supervisorName', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['nim', 'fullName', 'prodiCampus', 'supervisorName', 'pinHash', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['nim', 'fullName', 'prodiCampus', 'supervisorId', 'supervisorName', 'pinHash', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['nim', 'fullName', 'prodiCampus', 'supervisorName', 'pinHash', 'teachingScore', 'customScores', 'updatedAt'])
-        );
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'nim', 'fullName', 'prodiCampus', 'supervisorId', 'supervisorName',
+          'loginEmail', 'pinHash', 'teachingScore', 'customScores', 'updatedAt'
+        ]);
 
       allow delete: if isAdmin() && isValidId(studentId);
     }
@@ -260,7 +261,18 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && exists(/databases/$(database)/documents/students/$(incoming().studentId));
 
-      allow update: if false;
+      allow update: if isVerifiedUser()
+        && isValidId(attendanceId)
+        && isValidAttendance(incoming())
+        && isAdmin()
+        && incoming().portalCode == existing().portalCode
+        && incoming().submittedByUid == existing().submittedByUid
+        && incoming().createdAt == existing().createdAt
+        && exists(/databases/$(database)/documents/students/$(incoming().studentId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentId', 'studentName', 'studentNim', 'type',
+          'punctualityStatus', 'dateKey', 'timeLabel', 'distanceMeters'
+        ]);
       allow delete: if isAdmin() && isValidId(attendanceId);
     }
 
@@ -272,10 +284,15 @@ service cloud.firestore {
         && isValidId(journalId)
         && isValidJournal(incoming())
         && incoming().submittedByUid == request.auth.uid
-        && incoming().status == 'Menunggu'
-        && incoming().score == 0
-        && incoming().feedbackNote == ''
-        && incoming().reviewedByEmail == ''
+        && (
+          isAdmin() ||
+          (
+            incoming().status == 'Menunggu' &&
+            incoming().score == 0 &&
+            incoming().feedbackNote == '' &&
+            incoming().reviewedByEmail == ''
+          )
+        )
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && exists(/databases/$(database)/documents/students/$(incoming().studentId));
@@ -290,7 +307,7 @@ service cloud.firestore {
         && (
           (
             isAdmin() &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['activityDate', 'category', 'description', 'photoDataUrl', 'status', 'score', 'feedbackNote', 'reviewedByEmail', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['activityDate', 'category', 'categories', 'description', 'photoDataUrl', 'status', 'score', 'feedbackNote', 'reviewedByEmail', 'updatedAt'])
           ) ||
           (
             existing().submittedByUid == request.auth.uid &&
@@ -299,7 +316,7 @@ service cloud.firestore {
             incoming().score == existing().score &&
             incoming().feedbackNote == existing().feedbackNote &&
             incoming().reviewedByEmail == existing().reviewedByEmail &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['activityDate', 'category', 'description', 'photoDataUrl', 'status', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['activityDate', 'category', 'categories', 'description', 'photoDataUrl', 'status', 'updatedAt'])
           )
         );
 

@@ -67,6 +67,16 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
     [selectedStudent, supervisors]
   );
 
+  const normalizedUserEmail = (userEmail || '').trim().toLowerCase();
+  const matchedByEmailStudent = useMemo(() => {
+    if (!normalizedUserEmail) return null;
+    return (
+      students.find(
+        (s) => (s.loginEmail || '').trim().toLowerCase() === normalizedUserEmail
+      ) || null
+    );
+  }, [students, normalizedUserEmail]);
+
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -128,12 +138,36 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
               Verifikasi Identitas & PIN Mahasiswa
             </h1>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Pilih nama dan masukkan PIN 4 digit satu kali saja saat masuk. Setelah terverifikasi, Anda dapat langsung mengisi absensi dan menulis jurnal harian tanpa memasukkan PIN lagi.
+              Pilih nama dan masukkan PIN 4 digit satu kali saja saat masuk. Jika email Google Anda sudah terdaftar di Master Data, Anda dapat langsung masuk dari perangkat mana pun.
             </p>
             <p className="text-xs text-slate-500 pt-0.5 truncate">
               Akun Google: <span className="font-medium text-slate-700">{userName || userEmail}</span>
             </p>
           </div>
+
+          {matchedByEmailStudent && (
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2.5">
+              <div className="flex items-start gap-2.5 text-emerald-950">
+                <UserCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="text-xs space-y-0.5">
+                  <p className="font-bold">
+                    Email Terdaftar: {matchedByEmailStudent.fullName}
+                  </p>
+                  <p className="text-emerald-800 font-mono">
+                    NIM {matchedByEmailStudent.nim} · {matchedByEmailStudent.loginEmail}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onVerified(matchedByEmailStudent)}
+                className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 transition-colors"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                <span>Masuk Langsung sebagai {matchedByEmailStudent.fullName}</span>
+              </button>
+            </div>
+          )}
 
           {studentsLoading ? (
             <div className="py-10 text-center space-y-2">

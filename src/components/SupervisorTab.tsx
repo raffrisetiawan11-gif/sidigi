@@ -23,18 +23,27 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { GradeChartDuotoneIcon, JurnalDuotoneIcon } from './ModernMenuIcons';
+import {
+  AbsensiDuotoneIcon,
+  GradeChartDuotoneIcon,
+  JurnalDuotoneIcon,
+} from './ModernMenuIcons';
+import { AttendancePrintPreviewModal } from './AttendancePrintPreviewModal';
 import { GradePrintPreviewModal } from './GradePrintPreviewModal';
 import { JournalPrintPreviewModal } from './JournalPrintPreviewModal';
 import { JOURNAL_CATEGORIES, PORTAL_CONFIG, type JournalCategory } from '../config/portalConfig';
+import { exportAttendanceRecapPdf } from '../lib/attendanceExport';
 import { exportAttendanceLogCsv, exportGradeSummaryCsv } from '../lib/csvExport';
 import { exportGradeSummaryPdf, exportGradeSummaryXls } from '../lib/gradeExport';
 import {
+  computeAttendanceSummaries,
   computeGradeSummaries,
+  deleteAttendanceByAdmin,
   deleteStudentJournal,
   findSupervisorForStudent,
   reviewJournalRecord,
   saveGradingConfig,
+  updateAttendanceByAdmin,
   updateJournalByAdmin,
   updateStudentAspectScore,
 } from '../lib/portalService';
@@ -43,8 +52,10 @@ import {
   type AspectSourceType,
   type AssessmentAspect,
   type AttendanceRecord,
+  type AttendanceType,
   type JournalRecord,
   type JournalStatus,
+  type PunctualityStatus,
   type SchoolProfileRecord,
   type StudentRecord,
   type SupervisorRecord,
@@ -85,12 +96,40 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
-  const [subTab, setSubTab] = useState<'validasi' | 'rekap'>('validasi');
+  const [subTab, setSubTab] = useState<'validasi' | 'absensi' | 'rekap'>('validasi');
   const [statusFilter, setStatusFilter] = useState<'Semua' | JournalStatus>('Semua');
   const [studentFilter, setStudentFilter] = useState<string>('');
   const [lightboxPhoto, setLightboxPhoto] = useState<{ url: string; title: string } | null>(null);
   const [printPreviewOpen, setPrintPreviewOpen] = useState(false);
   const [gradePrintOpen, setGradePrintOpen] = useState(false);
+
+  // Attendance Recap & Admin Attendance CRUD state
+  const [absenStudentFilter, setAbsenStudentFilter] = useState<string>('');
+  const [absenDateFrom, setAbsenDateFrom] = useState<string>('');
+  const [absenDateTo, setAbsenDateTo] = useState<string>('');
+  const [absenTypeFilter, setAbsenTypeFilter] = useState<'Semua' | AttendanceType>('Semua');
+  const [attendancePrintOpen, setAttendancePrintOpen] = useState(false);
+  const [attendanceNotice, setAttendanceNotice] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+
+  const [editingAttendanceTarget, setEditingAttendanceTarget] = useState<AttendanceRecord | null>(
+    null
+  );
+  const [editAbsenStudentId, setEditAbsenStudentId] = useState<string>('');
+  const [editAbsenDate, setEditAbsenDate] = useState<string>('');
+  const [editAbsenTime, setEditAbsenTime] = useState<string>('');
+  const [editAbsenType, setEditAbsenType] = useState<AttendanceType>('Absen Masuk');
+  const [editAbsenStatus, setEditAbsenStatus] = useState<PunctualityStatus>('Tepat Waktu');
+  const [editAbsenDistance, setEditAbsenDistance] = useState<string>('0');
+  const [savingAttendanceEdit, setSavingAttendanceEdit] = useState(false);
+  const [attendanceModalError, setAttendanceModalError] = useState<string | null>(null);
+
+  const [deleteAttendanceTarget, setDeleteAttendanceTarget] = useState<AttendanceRecord | null>(
+    null
+  );
+  const [deletingAttendance, setDeletingAttendance] = useState(false);
 
   // Per-journal draft state for review (status & feedback only; grading done once in Rekap)
   const [reviewDrafts, setReviewDrafts] = useState<
@@ -102,7 +141,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
   // Admin Edit & Delete Journal state (including approved journals)
   const [editingJournalTarget, setEditingJournalTarget] = useState<JournalRecord | null>(null);
   const [editDate, setEditDate] = useState('');
-  const [editCategory, setEditCategory] = useState<JournalCategory>(JOURNAL_CATEGORIES[0]);
+  const [editCategories, setEditCategories] = useState<JournalCategory[]>([JOURNAL_CATEGORIES[0]]);
   const [editDescription, setEditDescription] = useState('');
   const [editStatus, setEditStatus] = useState<JournalStatus>('Disetujui');
   const [editFeedback, setEditFeedback] = useState('');
@@ -171,6 +210,41 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
     [students, attendances, journals, gradingAspects]
   );
 
+  const filteredAttendances = useMemo(() => {
+    return attendances.filter((a) => {
+      if (absenStudentFilter && a.studentId !== absenStudentFilter) return false;
+      if (absenDateFrom && a.dateKey < absenDateFrom) return false;
+      if (absenDateTo && a.dateKey > absenDateTo) return false;
+      if (absenTypeFilter !== 'Semua' && a.type !== absenTypeFilter) return false;
+      return true;
+    });
+  }, [attendances, absenStudentFilter, absenDateFrom, absenDateTo, absenTypeFilter]);
+
+  const attendanceSummaries = useMemo(
+    () =>
+      computeAttendanceSummaries(
+        students,
+        attendances,
+        absenDateFrom || undefined,
+        absenDateTo || undefined,
+        absenStudentFilter || undefined
+      ),
+    [students, attendances, absenDateFrom, absenDateTo, absenStudentFilter]
+  );
+
+  const attendancePeriodLabel = useMemo(() => {
+    if (absenDateFrom && absenDateTo) return `${absenDateFrom} s.d. ${absenDateTo}`;
+    if (absenDateFrom) return `Mulai ${absenDateFrom}`;
+    if (absenDateTo) return `Sampai ${absenDateTo}`;
+    return 'Semua Tanggal';
+  }, [absenDateFrom, absenDateTo]);
+
+  const attendanceStudentScopeLabel = useMemo(() => {
+    if (!absenStudentFilter) return 'Semua Mahasiswa';
+    const found = students.find((s) => s.id === absenStudentFilter);
+    return found ? `${found.fullName} (${found.nim})` : 'Mahasiswa Terpilih';
+  }, [absenStudentFilter, students]);
+
   const totalDraftWeight = useMemo(
     () =>
       Number(
@@ -221,18 +295,30 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
   const handleOpenAdminEdit = (j: JournalRecord) => {
     setEditingJournalTarget(j);
     setEditDate(j.activityDate);
-    setEditCategory(j.category);
+    setEditCategories(
+      j.categories && j.categories.length > 0 ? j.categories : [j.category]
+    );
     setEditDescription(j.description);
     setEditStatus(j.status);
     setEditFeedback(j.feedbackNote || '');
     setSavedJournalNotice(null);
   };
 
+  const toggleEditCategory = (cat: JournalCategory) => {
+    setEditCategories((prev) => {
+      if (prev.includes(cat)) {
+        if (prev.length === 1) return prev;
+        return prev.filter((item) => item !== cat);
+      }
+      return [...prev, cat];
+    });
+  };
+
   const handleSaveAdminEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingJournalTarget) return;
-    if (!editDate || editDescription.trim().length < 5) {
-      setSavedJournalNotice('Tanggal wajib diisi dan uraian minimal 5 karakter.');
+    if (!editDate || editCategories.length === 0 || editDescription.trim().length < 5) {
+      setSavedJournalNotice('Tanggal wajib diisi, minimal 1 kategori, dan uraian minimal 5 karakter.');
       return;
     }
     setSavingAdminEdit(true);
@@ -240,7 +326,8 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
     try {
       await updateJournalByAdmin(editingJournalTarget.id, {
         activityDate: editDate,
-        category: editCategory,
+        category: editCategories[0],
+        categories: editCategories,
         description: editDescription,
         status: editStatus,
         feedbackNote: editFeedback,
@@ -273,6 +360,88 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
       setDeleteJournalTarget(null);
     } finally {
       setDeletingAdminJournal(false);
+    }
+  };
+
+  const handleOpenEditAttendance = (record: AttendanceRecord) => {
+    setEditingAttendanceTarget(record);
+    setEditAbsenStudentId(record.studentId);
+    setEditAbsenDate(record.dateKey);
+    setEditAbsenTime(record.timeLabel);
+    setEditAbsenType(record.type);
+    setEditAbsenStatus(record.punctualityStatus);
+    setEditAbsenDistance(String(record.distanceMeters));
+    setAttendanceModalError(null);
+    setAttendanceNotice(null);
+  };
+
+  const handleSaveAttendanceEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAttendanceTarget) return;
+    const targetStudent = students.find((s) => s.id === editAbsenStudentId);
+    if (!targetStudent) {
+      setAttendanceModalError('Pilih mahasiswa yang valid dari daftar Master Data.');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(editAbsenDate.trim())) {
+      setAttendanceModalError('Tanggal wajib berformat YYYY-MM-DD.');
+      return;
+    }
+    const cleanTime = editAbsenTime.trim();
+    if (cleanTime.length < 5 || cleanTime.length > 16) {
+      setAttendanceModalError('Jam absen harus antara 5 sampai 16 karakter (mis. 06:55:00).');
+      return;
+    }
+    const dist = Number(editAbsenDistance);
+    if (Number.isNaN(dist) || dist < 0 || dist > 5000) {
+      setAttendanceModalError('Jarak GPS harus berupa angka antara 0 sampai 5000 meter.');
+      return;
+    }
+
+    setSavingAttendanceEdit(true);
+    setAttendanceModalError(null);
+    try {
+      await updateAttendanceByAdmin(editingAttendanceTarget.id, {
+        student: targetStudent,
+        type: editAbsenType,
+        punctualityStatus: editAbsenStatus,
+        dateKey: editAbsenDate.trim(),
+        timeLabel: cleanTime,
+        distanceMeters: dist,
+      });
+      setAttendanceNotice({
+        type: 'ok',
+        text: `Data absensi ${targetStudent.fullName} (${editAbsenDate} · ${cleanTime}) berhasil diperbarui.`,
+      });
+      setEditingAttendanceTarget(null);
+    } catch (err) {
+      setAttendanceModalError(
+        err instanceof Error ? err.message : 'Gagal memperbarui data absensi.'
+      );
+    } finally {
+      setSavingAttendanceEdit(false);
+    }
+  };
+
+  const handleConfirmDeleteAttendance = async () => {
+    if (!deleteAttendanceTarget) return;
+    setDeletingAttendance(true);
+    setAttendanceNotice(null);
+    try {
+      await deleteAttendanceByAdmin(deleteAttendanceTarget.id);
+      setAttendanceNotice({
+        type: 'ok',
+        text: `Catatan absensi ${deleteAttendanceTarget.studentName} (${deleteAttendanceTarget.dateKey} · ${deleteAttendanceTarget.timeLabel}) berhasil dihapus.`,
+      });
+      setDeleteAttendanceTarget(null);
+    } catch (err) {
+      setAttendanceNotice({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Gagal menghapus catatan absensi.',
+      });
+      setDeleteAttendanceTarget(null);
+    } finally {
+      setDeletingAttendance(false);
     }
   };
 
@@ -482,7 +651,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="grid grid-cols-2 sm:flex items-center gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/70">
+          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/70">
             <button
               type="button"
               onClick={() => setSubTab('validasi')}
@@ -502,6 +671,26 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                 <JurnalDuotoneIcon className="w-4 h-4" />
               </span>
               <span>Validasi Jurnal ({journals.filter((j) => j.status === 'Menunggu').length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('absensi')}
+              className={`group min-h-[44px] inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-150 whitespace-nowrap ${
+                subTab === 'absensi'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span
+                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105 ${
+                  subTab === 'absensi'
+                    ? 'bg-gradient-to-br from-blue-600 to-cyan-600 text-white shadow-sm'
+                    : 'bg-blue-50 text-blue-600'
+                }`}
+              >
+                <AbsensiDuotoneIcon className="w-4 h-4" />
+              </span>
+              <span>Rekap Absensi ({attendances.length})</span>
             </button>
             <button
               type="button"
@@ -655,7 +844,10 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                           <div>
                             <h3 className="text-base font-bold text-slate-900">{j.studentName}</h3>
                             <p className="text-xs text-slate-500 font-mono tabular-nums">
-                              NIM {j.studentNim} · {j.activityDate} · {j.category}
+                              NIM {j.studentNim} · {j.activityDate} ·{' '}
+                              {j.categories && j.categories.length > 0
+                                ? j.categories.join(', ')
+                                : j.category}
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -1226,15 +1418,66 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
 
           {/* Log Absensi Terbaru */}
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">Log Absensi Wajah & GPS</h3>
-              <span className="text-xs font-mono tabular-nums text-slate-500">
-                {attendances.length} total catatan
-              </span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <h3 className="text-base font-bold text-slate-900">Log Absensi Wajah & GPS</h3>
+                <span className="text-xs font-mono tabular-nums text-slate-500">
+                  {attendances.length} total catatan
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAttendancePrintOpen(true)}
+                  disabled={attendances.length === 0 && students.length === 0}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:bg-slate-200 disabled:text-slate-400 whitespace-nowrap"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Pratinjau & Cetak Absen</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportAttendanceRecapPdf({
+                      summaries: attendanceSummaries,
+                      records: filteredAttendances,
+                      supervisors,
+                      schoolProfile,
+                      periodLabel: attendancePeriodLabel,
+                      studentScopeLabel: attendanceStudentScopeLabel,
+                    })
+                  }
+                  disabled={attendances.length === 0 && students.length === 0}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+                >
+                  <FileDown className="w-3.5 h-3.5 text-red-700" />
+                  <span>PDF Absen</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('absensi')}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-800 text-xs font-semibold hover:bg-blue-100 whitespace-nowrap"
+                >
+                  <span>Kelola & Filter Lengkap</span>
+                </button>
+              </div>
             </div>
+
+            {attendanceNotice && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-medium ${
+                  attendanceNotice.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-red-50 border-red-200 text-red-900'
+                }`}
+              >
+                {attendanceNotice.text}
+              </div>
+            )}
+
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[720px]">
+                <table className="w-full text-left border-collapse min-w-[780px]">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                       <th className="py-3 px-4">Selfie</th>
@@ -1243,12 +1486,13 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                       <th className="py-3 px-4">Jenis & Status</th>
                       <th className="py-3 px-4 text-right">Jarak GPS</th>
                       <th className="py-3 px-4">ID Perangkat</th>
+                      {isAdmin && <th className="py-3 px-4 text-right">Aksi Admin</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-xs">
                     {attendances.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-6 text-center text-slate-500">
+                        <td colSpan={isAdmin ? 7 : 6} className="py-6 text-center text-slate-500">
                           Belum ada log absensi.
                         </td>
                       </tr>
@@ -1305,6 +1549,363 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                             {a.distanceMeters.toFixed(1)} m
                           </td>
                           <td className="py-2.5 px-4 font-mono text-slate-500">{a.deviceId}</td>
+                          {isAdmin && (
+                            <td className="py-2.5 px-4 text-right">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditAttendance(a)}
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 font-semibold whitespace-nowrap"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5 text-blue-700" />
+                                  <span>Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteAttendanceTarget(a)}
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 font-semibold whitespace-nowrap"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Hapus</span>
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* SUB-MENU B: REKAP & KELOLA ABSENSI ADMIN */}
+      {subTab === 'absensi' && (
+        <div className="space-y-8">
+          <section className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Rekapitulasi & Pengelolaan Absensi Mahasiswa
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Pantau ketepatan kehadiran, ubah atau hapus catatan absensi, pratinjau cetak, dan unduh laporan PDF.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAttendancePrintOpen(true)}
+                  disabled={filteredAttendances.length === 0 && attendanceSummaries.length === 0}
+                  className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:bg-slate-200 disabled:text-slate-400 transition-colors whitespace-nowrap"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Pratinjau & Cetak</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportAttendanceRecapPdf({
+                      summaries: attendanceSummaries,
+                      records: filteredAttendances,
+                      supervisors,
+                      schoolProfile,
+                      periodLabel: attendancePeriodLabel,
+                      studentScopeLabel: attendanceStudentScopeLabel,
+                    })
+                  }
+                  disabled={filteredAttendances.length === 0 && attendanceSummaries.length === 0}
+                  className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 transition-colors whitespace-nowrap"
+                >
+                  <FileDown className="w-4 h-4 text-red-700" />
+                  <span>Download PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportAttendanceLogCsv(filteredAttendances)}
+                  disabled={filteredAttendances.length === 0}
+                  className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 transition-colors whitespace-nowrap"
+                >
+                  <Download className="w-4 h-4 text-slate-600" />
+                  <span>Ekspor CSV</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Filter Bar */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Filter Mahasiswa
+                </label>
+                <select
+                  value={absenStudentFilter}
+                  onChange={(e) => setAbsenStudentFilter(e.target.value)}
+                  className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+                >
+                  <option value="">Semua Mahasiswa ({students.length})</option>
+                  {students.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.fullName} ({st.nim})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Dari Tanggal
+                </label>
+                <input
+                  type="date"
+                  value={absenDateFrom}
+                  onChange={(e) => setAbsenDateFrom(e.target.value)}
+                  className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Sampai Tanggal
+                </label>
+                <input
+                  type="date"
+                  value={absenDateTo}
+                  onChange={(e) => setAbsenDateTo(e.target.value)}
+                  className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-mono text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Jenis Absensi
+                </label>
+                <select
+                  value={absenTypeFilter}
+                  onChange={(e) => setAbsenTypeFilter(e.target.value as 'Semua' | AttendanceType)}
+                  className="w-full min-h-[40px] px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-900"
+                >
+                  <option value="Semua">Semua Jenis</option>
+                  <option value="Absen Masuk">Absen Masuk</option>
+                  <option value="Absen Pulang">Absen Pulang</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between lg:justify-end gap-2">
+                <span className="text-xs font-mono tabular-nums text-slate-500 lg:hidden">
+                  {filteredAttendances.length} catatan
+                </span>
+                {(absenStudentFilter || absenDateFrom || absenDateTo || absenTypeFilter !== 'Semua') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAbsenStudentFilter('');
+                      setAbsenDateFrom('');
+                      setAbsenDateTo('');
+                      setAbsenTypeFilter('Semua');
+                    }}
+                    className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-semibold hover:bg-slate-100 whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reset Filter</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {attendanceNotice && (
+              <div
+                className={`p-3 rounded-xl border text-xs font-medium ${
+                  attendanceNotice.type === 'ok'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-red-50 border-red-200 text-red-900'
+                }`}
+              >
+                {attendanceNotice.text}
+              </div>
+            )}
+
+            {/* Table A: Rekapitulasi Kehadiran Mahasiswa */}
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                  Ringkasan Kehadiran per Mahasiswa
+                </h3>
+                <span className="text-xs font-mono tabular-nums text-slate-500">
+                  {attendancePeriodLabel}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[740px]">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                      <th className="py-3 px-4">Mahasiswa</th>
+                      <th className="py-3 px-3">Guru Pamong</th>
+                      <th className="py-3 px-3 text-right">Masuk</th>
+                      <th className="py-3 px-3 text-right">Tepat Waktu</th>
+                      <th className="py-3 px-3 text-right">TL (Terlambat)</th>
+                      <th className="py-3 px-3 text-right">Pulang</th>
+                      <th className="py-3 px-3 text-right">PSW</th>
+                      <th className="py-3 px-4 text-right">Ketepatan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {attendanceSummaries.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="py-6 text-center text-slate-500">
+                          Belum ada data mahasiswa.
+                        </td>
+                      </tr>
+                    ) : (
+                      attendanceSummaries.map((row) => {
+                        const matchedSup = findSupervisorForStudent(row.student, supervisors);
+                        return (
+                          <tr key={row.student.id} className="hover:bg-slate-50/70">
+                            <td className="py-3 px-4">
+                              <p className="font-semibold text-slate-900">{row.student.fullName}</p>
+                              <p className="font-mono text-slate-500">NIM {row.student.nim}</p>
+                            </td>
+                            <td className="py-3 px-3 text-slate-700">
+                              <p className="font-medium">{matchedSup?.fullName || row.student.supervisorName}</p>
+                              {matchedSup?.nip && (
+                                <p className="font-mono text-[11px] text-slate-500">NIP. {matchedSup.nip}</p>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-slate-900">
+                              {row.totalCheckIn}
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-emerald-700">
+                              {row.onTimeCount}
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-amber-700">
+                              {row.lateCount}
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-800">
+                              {row.checkOutCount}
+                            </td>
+                            <td className="py-3 px-3 text-right font-mono tabular-nums font-semibold text-amber-700">
+                              {row.pswCount}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-900">
+                              {row.onTimePercent.toFixed(1)}%
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Table B: Log Absensi Harian (Editable/Deletable by Admin) */}
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+                <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                  Log Absensi Harian Wajah & GPS
+                </h3>
+                <span className="text-xs font-mono tabular-nums text-slate-500">
+                  {filteredAttendances.length} catatan ditampilkan
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[780px]">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-600">
+                      <th className="py-3 px-4">Selfie</th>
+                      <th className="py-3 px-4">Mahasiswa</th>
+                      <th className="py-3 px-4">Tanggal & Jam</th>
+                      <th className="py-3 px-4">Jenis & Status</th>
+                      <th className="py-3 px-4 text-right">Jarak GPS</th>
+                      <th className="py-3 px-4">ID Perangkat</th>
+                      {isAdmin && <th className="py-3 px-4 text-right">Aksi Admin</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {filteredAttendances.length === 0 ? (
+                      <tr>
+                        <td colSpan={isAdmin ? 7 : 6} className="py-8 text-center text-slate-500">
+                          Tidak ada catatan absensi pada filter yang dipilih.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredAttendances.map((a) => (
+                        <tr key={a.id} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-4">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLightboxPhoto({
+                                  url: a.selfieDataUrl,
+                                  title: `${a.studentName} · ${a.dateKey} ${a.timeLabel}`,
+                                })
+                              }
+                            >
+                              <img
+                                src={a.selfieDataUrl}
+                                alt={a.studentName}
+                                referrerPolicy="no-referrer"
+                                className="w-10 h-10 rounded-lg object-cover border border-slate-200"
+                              />
+                            </button>
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <p className="font-semibold text-slate-900">{a.studentName}</p>
+                            <p className="text-slate-500 font-mono">{a.studentNim}</p>
+                          </td>
+                          <td className="py-2.5 px-4 font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                            {a.dateKey} · {a.timeLabel}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <span className="font-semibold text-slate-800">{a.type}</span>
+                            <span className="mx-1 text-slate-400">·</span>
+                            <span
+                              className={
+                                a.punctualityStatus === 'TL' ||
+                                a.punctualityStatus === 'Terlambat' ||
+                                a.punctualityStatus === 'PSW'
+                                  ? 'text-amber-700 font-semibold'
+                                  : a.punctualityStatus === 'Tepat Waktu'
+                                    ? 'text-emerald-700 font-semibold'
+                                    : 'text-blue-700 font-semibold'
+                              }
+                            >
+                              {a.punctualityStatus === 'TL'
+                                ? 'TL (Terlambat)'
+                                : a.punctualityStatus === 'PSW'
+                                  ? 'PSW (Pulang Sebelum Waktu)'
+                                  : a.punctualityStatus}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 whitespace-nowrap">
+                            {a.distanceMeters.toFixed(1)} m
+                          </td>
+                          <td className="py-2.5 px-4 font-mono text-slate-500">{a.deviceId}</td>
+                          {isAdmin && (
+                            <td className="py-2.5 px-4 text-right">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditAttendance(a)}
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 font-semibold whitespace-nowrap"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5 text-blue-700" />
+                                  <span>Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteAttendanceTarget(a)}
+                                  className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 font-semibold whitespace-nowrap"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Hapus</span>
+                                </button>
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       ))
                     )}
@@ -1407,21 +2008,30 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
               </div>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <label className="block text-xs font-semibold text-slate-700">
-                Kategori Kegiatan
+                Kategori Kegiatan (Bisa Pilih Lebih dari 1)
               </label>
-              <select
-                value={editCategory}
-                onChange={(e) => setEditCategory(e.target.value as JournalCategory)}
-                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
-              >
-                {JOURNAL_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {JOURNAL_CATEGORIES.map((cat) => {
+                  const active = editCategories.includes(cat);
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => toggleEditCategory(cat)}
+                      className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors ${
+                        active
+                          ? 'border-blue-700 bg-blue-700 text-white font-semibold'
+                          : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="truncate">{cat}</span>
+                      {active && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="space-y-1">
@@ -1518,6 +2128,210 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
         </div>
       )}
 
+      {/* Admin Edit Attendance Modal */}
+      {editingAttendanceTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !savingAttendanceEdit && setEditingAttendanceTarget(null)}
+        >
+          <form
+            onSubmit={handleSaveAttendanceEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-lg w-full bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Edit Catatan Absensi
+                </h3>
+                <p className="text-xs text-slate-500 font-mono">
+                  {editingAttendanceTarget.studentName} · {editingAttendanceTarget.dateKey}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingAttendanceEdit}
+                onClick={() => setEditingAttendanceTarget(null)}
+                className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {attendanceModalError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium">
+                {attendanceModalError}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700">Mahasiswa</label>
+              <select
+                required
+                value={editAbsenStudentId}
+                onChange={(e) => setEditAbsenStudentId(e.target.value)}
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-900"
+              >
+                {students.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.fullName} — NIM {st.nim}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Tanggal Absen</label>
+                <input
+                  type="date"
+                  required
+                  value={editAbsenDate}
+                  onChange={(e) => setEditAbsenDate(e.target.value)}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Jam Absen (HH:mm:ss)
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={5}
+                  maxLength={16}
+                  placeholder="06:55:00"
+                  value={editAbsenTime}
+                  onChange={(e) => setEditAbsenTime(e.target.value)}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">Jenis Absen</label>
+                <select
+                  value={editAbsenType}
+                  onChange={(e) => {
+                    const nextType = e.target.value as AttendanceType;
+                    setEditAbsenType(nextType);
+                    if (nextType === 'Absen Masuk' && (editAbsenStatus === 'Absen Pulang' || editAbsenStatus === 'PSW')) {
+                      setEditAbsenStatus('Tepat Waktu');
+                    } else if (nextType === 'Absen Pulang' && (editAbsenStatus === 'Tepat Waktu' || editAbsenStatus === 'TL' || editAbsenStatus === 'Terlambat')) {
+                      setEditAbsenStatus('Absen Pulang');
+                    }
+                  }}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                >
+                  <option value="Absen Masuk">Absen Masuk</option>
+                  <option value="Absen Pulang">Absen Pulang</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Status Kedisiplinan
+                </label>
+                <select
+                  value={editAbsenStatus}
+                  onChange={(e) => setEditAbsenStatus(e.target.value as PunctualityStatus)}
+                  className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                >
+                  <option value="Tepat Waktu">Tepat Waktu</option>
+                  <option value="TL">TL (Terlambat)</option>
+                  <option value="Absen Pulang">Absen Pulang (Normal)</option>
+                  <option value="PSW">PSW (Pulang Sebelum Waktu)</option>
+                  <option value="Terlambat">Terlambat (Lama)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700">
+                Jarak GPS dari Sekolah (meter)
+              </label>
+              <input
+                type="number"
+                step="0.1"
+                min={0}
+                max={5000}
+                required
+                value={editAbsenDistance}
+                onChange={(e) => setEditAbsenDistance(e.target.value)}
+                className="w-full min-h-[42px] px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono tabular-nums"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={savingAttendanceEdit}
+                onClick={() => setEditingAttendanceTarget(null)}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingAttendanceEdit}
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:opacity-60"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingAttendanceEdit ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Admin Delete Attendance Confirmation Modal */}
+      {deleteAttendanceTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => !deletingAttendance && setDeleteAttendanceTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center text-red-700 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-slate-900">Hapus Catatan Absensi?</h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Absensi <span className="font-semibold">{deleteAttendanceTarget.type}</span> milik{' '}
+                  <span className="font-semibold">{deleteAttendanceTarget.studentName}</span> tanggal{' '}
+                  <span className="font-mono font-semibold">{deleteAttendanceTarget.dateKey}</span> pukul{' '}
+                  <span className="font-mono font-semibold">{deleteAttendanceTarget.timeLabel}</span> akan dihapus permanen.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deletingAttendance}
+                onClick={() => setDeleteAttendanceTarget(null)}
+                className="min-h-[42px] px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingAttendance}
+                onClick={handleConfirmDeleteAttendance}
+                className="min-h-[42px] px-4 py-2 rounded-xl bg-red-700 text-white text-xs font-semibold hover:bg-red-800 disabled:opacity-60"
+              >
+                {deletingAttendance ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <JournalPrintPreviewModal
         isOpen={printPreviewOpen}
         onClose={() => setPrintPreviewOpen(false)}
@@ -1534,6 +2348,17 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
         aspects={gradingAspects}
         schoolProfile={schoolProfile}
         supervisors={supervisors}
+      />
+
+      <AttendancePrintPreviewModal
+        isOpen={attendancePrintOpen}
+        onClose={() => setAttendancePrintOpen(false)}
+        summaries={attendanceSummaries}
+        records={filteredAttendances}
+        schoolProfile={schoolProfile}
+        supervisors={supervisors}
+        periodLabel={attendancePeriodLabel}
+        studentScopeLabel={attendanceStudentScopeLabel}
       />
     </div>
   );

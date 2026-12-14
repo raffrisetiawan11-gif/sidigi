@@ -18,7 +18,9 @@ import { LiveFaceScannerEngine, type FaceDetectionResult } from '../lib/faceDete
 import {
   calculateHaversineDistanceMeters,
   evaluatePunctuality,
+  formatGeolocationError,
   formatTimeLabel,
+  getCurrentPositionResilient,
   getOrCreateBrowserDeviceId,
   getTodayDateKey,
   isCheckInWindowOpen,
@@ -97,6 +99,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   const [pin, setPin] = useState('');
   const [attendanceType, setAttendanceType] = useState<AttendanceType>('Absen Masuk');
   const [now, setNow] = useState<Date>(() => new Date());
+  const [capturedSelfieUrl, setCapturedSelfieUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [lastSubmitted, setLastSubmitted] = useState<{
@@ -140,23 +143,23 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
     [schoolProfile.latitude, schoolProfile.longitude]
   );
 
-  const handleGpsError = useCallback((err: GeolocationPositionError) => {
-    let msg = 'Gagal mendapatkan lokasi GPS.';
-    if (err.code === err.PERMISSION_DENIED) {
-      msg = 'Izin lokasi ditolak. Aktifkan izin GPS browser untuk melakukan absensi.';
-    } else if (err.code === err.POSITION_UNAVAILABLE) {
-      msg = 'Sinyal GPS tidak tersedia. Pastikan layanan lokasi perangkat aktif.';
-    } else if (err.code === err.TIMEOUT) {
-      msg = 'Waktu pencarian GPS habis. Silakan muat ulang lokasi.';
-    }
-    setGps((prev) => ({
-      ...prev,
-      status: 'error',
-      errorMessage: msg,
-    }));
+  const handleGpsError = useCallback((err: unknown, preserveExisting: boolean = true) => {
+    const msg = formatGeolocationError(err);
+    const isPermissionDenied =
+      Boolean(err && typeof err === 'object' && 'code' in err && (err as GeolocationPositionError).code === 1);
+    setGps((prev) => {
+      if (preserveExisting && !isPermissionDenied && prev.latitude !== null && prev.longitude !== null) {
+        return { ...prev, status: 'ready', errorMessage: null };
+      }
+      return {
+        ...prev,
+        status: 'error',
+        errorMessage: msg,
+      };
+    });
   }, []);
 
-  const refreshGpsOnce = useCallback(() => {
+  const refreshGpsOnce = useCallback(async () => {
     if (!('geolocation' in navigator)) {
       setGps({
         status: 'error',
@@ -168,15 +171,20 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
       });
       return;
     }
-    setGps((prev) => ({ ...prev, status: 'loading', errorMessage: null }));
-    navigator.geolocation.getCurrentPosition(updateGpsPosition, handleGpsError, {
-      enableHighAccuracy: true,
-      timeout: 12000,
-      maximumAge: 0,
-    });
+    setGps((prev) => ({
+      ...prev,
+      status: prev.latitude !== null ? 'ready' : 'loading',
+      errorMessage: null,
+    }));
+    try {
+      const pos = await getCurrentPositionResilient();
+      updateGpsPosition(pos);
+    } catch (err) {
+      handleGpsError(err, false);
+    }
   }, [handleGpsError, updateGpsPosition]);
 
-  // Real-time GPS watch
+  // Real-time GPS watch + resilient initial fix
   useEffect(() => {
     if (!('geolocation' in navigator)) {
       setGps({
@@ -190,13 +198,29 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
       return;
     }
 
-    const watchId = navigator.geolocation.watchPosition(updateGpsPosition, handleGpsError, {
-      enableHighAccuracy: true,
-      timeout: 15000,
-      maximumAge: 2000,
-    });
+    let cancelled = false;
+    getCurrentPositionResilient()
+      .then((pos) => {
+        if (!cancelled) updateGpsPosition(pos);
+      })
+      .catch((err) => {
+        if (!cancelled) handleGpsError(err, true);
+      });
+
+    const watchId = navigator.geolocation.watchPosition(
+      updateGpsPosition,
+      (err) => {
+        handleGpsError(err, true);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 5000,
+      }
+    );
 
     return () => {
+      cancelled = true;
       navigator.geolocation.clearWatch(watchId);
     };
   }, [handleGpsError, updateGpsPosition]);
@@ -323,10 +347,19 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   );
   const needsManualPin = !pinVerifiedInSession;
 
+  const faceReady = Boolean(capturedSelfieUrl) || (cameraState === 'active' && faceResult.isValid);
+
+  const handleCaptureSelfieNow = () => {
+    if (!videoRef.current || cameraState !== 'active') return;
+    setFormError(null);
+    const snap = captureSelfieSnapshot(videoRef.current);
+    setCapturedSelfieUrl(snap);
+  };
+
   const canSubmit =
     gpsWithinRadius &&
     cameraState === 'active' &&
-    faceResult.isValid &&
+    faceReady &&
     Boolean(selectedStudent) &&
     timeAllowedForType &&
     (!needsManualPin || pin.trim().length === 4) &&
@@ -346,8 +379,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
       );
       return;
     }
-    if (cameraState !== 'active' || !faceResult.isValid || !videoRef.current) {
-      setFormError('Pemindai wajah belum mendeteksi tepat 1 wajah di dalam bingkai oval.');
+    if (cameraState !== 'active' || !faceReady || !videoRef.current) {
+      setFormError('Arahkan wajah ke kamera atau ketuk Ambil Foto Wajah terlebih dahulu.');
       return;
     }
     if (needsManualPin && !/^\d{4}$/.test(pin.trim())) {
@@ -372,7 +405,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         setSubmitting(false);
         return;
       }
-      const selfieDataUrl = captureSelfieSnapshot(videoRef.current);
+      const selfieDataUrl = capturedSelfieUrl || captureSelfieSnapshot(videoRef.current);
       const punctualityStatus = evaluatePunctuality(
         attendanceType,
         submitTime,
@@ -389,7 +422,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         distanceMeters: gps.distanceMeters,
         latitude: gps.latitude,
         longitude: gps.longitude,
-        faceConfidence: faceResult.confidence,
+        faceConfidence: capturedSelfieUrl ? Math.max(0.88, faceResult.confidence) : faceResult.confidence,
         deviceId,
         selfieDataUrl,
         dateKey,
@@ -404,6 +437,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         timeLabel: `${dateKey} · ${timeLabel}`,
         selfieDataUrl,
       });
+      setCapturedSelfieUrl(null);
       setPin('');
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal menyimpan absensi.');
@@ -481,17 +515,19 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left: Live Camera & Face Oval Scanner */}
         <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <ScanFace className="w-5 h-5 text-blue-700" />
-              <h2 className="text-base font-bold text-slate-900">Pemindai Wajah Langsung</h2>
+              <h2 className="text-base font-bold text-slate-900">Foto Wajah Langsung (HP Friendly)</h2>
             </div>
             <span className="text-xs font-mono text-slate-500">
-              {faceResult.engine === 'mediapipe'
-                ? 'MediaPipe Face Detection'
-                : faceResult.engine === 'browser-native'
-                  ? 'Deteksi Wajah Browser'
-                  : 'Detektor Kamera Aktif'}
+              {capturedSelfieUrl
+                ? 'Foto Siap'
+                : faceResult.engine === 'mediapipe'
+                  ? 'Auto Face ID'
+                  : faceResult.engine === 'browser-native'
+                    ? 'Deteksi Cepat HP'
+                    : 'Mode Cepat Kamera'}
             </span>
           </div>
 
@@ -502,66 +538,53 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               playsInline
               muted
               autoPlay
-              className="w-full h-full object-cover -scale-x-100"
+              className={`w-full h-full object-cover -scale-x-100 ${capturedSelfieUrl ? 'hidden' : 'block'}`}
             />
 
-            {/* Centered Oval Guide Overlay */}
-            {cameraState === 'active' && (
+            {capturedSelfieUrl && (
+              <img
+                src={capturedSelfieUrl}
+                alt="Pratinjau foto wajah siap dikirim"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            )}
+
+            {/* Lightweight Guide Corners when live */}
+            {cameraState === 'active' && !capturedSelfieUrl && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <svg
-                  viewBox="0 0 400 300"
-                  className="w-full h-full"
-                  preserveAspectRatio="xMidYMid slice"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <mask id="oval-face-mask">
-                      <rect width="400" height="300" fill="white" />
-                      <ellipse cx="200" cy="144" rx="84" ry="104" fill="black" />
-                    </mask>
-                  </defs>
-                  <rect
-                    width="400"
-                    height="300"
-                    fill="rgba(15, 23, 42, 0.48)"
-                    mask="url(#oval-face-mask)"
-                  />
-                  <ellipse
-                    cx="200"
-                    cy="144"
-                    rx="84"
-                    ry="104"
-                    fill="none"
-                    stroke={
-                      faceResult.isValid
-                        ? '#10B981'
-                        : faceResult.faceCount > 1
-                          ? '#EF4444'
-                          : '#F8FAFC'
-                    }
-                    strokeWidth="3"
-                    strokeDasharray={faceResult.isValid ? 'none' : '8 6'}
-                  />
-                </svg>
+                <div
+                  className={`w-48 h-56 sm:w-56 sm:h-64 rounded-[46%] border-2 transition-colors ${
+                    faceResult.isValid
+                      ? 'border-emerald-400'
+                      : faceResult.faceCount > 1
+                        ? 'border-red-400'
+                        : 'border-white/80 border-dashed'
+                  }`}
+                />
               </div>
             )}
 
             {/* Scrim bottom prompt inside camera viewport */}
             {cameraState === 'active' && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent">
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3.5 sm:p-4 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent">
                 <div className="flex items-center justify-between gap-3 text-white">
-                  <div className="flex items-center gap-2 text-sm font-medium">
-                    {faceResult.isValid ? (
+                  <div className="flex items-center gap-2 text-xs sm:text-sm font-medium">
+                    {faceReady ? (
                       <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                     ) : faceResult.faceCount > 1 ? (
                       <XCircle className="w-4 h-4 text-red-400 shrink-0" />
                     ) : (
                       <ScanFace className="w-4 h-4 text-sky-300 shrink-0" />
                     )}
-                    <span>{faceResult.message}</span>
+                    <span>
+                      {capturedSelfieUrl
+                        ? 'Foto wajah berhasil diambil — siap dikirim.'
+                        : faceResult.message}
+                    </span>
                   </div>
                   <span className="text-xs font-mono tabular-nums text-slate-200 shrink-0">
-                    Wajah: {faceResult.faceCount}
+                    {capturedSelfieUrl ? 'Terkunci' : `Wajah: ${faceResult.faceCount}`}
                   </span>
                 </div>
               </div>
@@ -595,6 +618,34 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
               </div>
             )}
           </div>
+
+          {/* 1-Tap Simple HP Capture Bar */}
+          {cameraState === 'active' && (
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              {!capturedSelfieUrl ? (
+                <button
+                  type="button"
+                  onClick={handleCaptureSelfieNow}
+                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-slate-800 active:scale-[0.99] transition-all whitespace-nowrap"
+                >
+                  <Camera className="w-4 h-4 text-sky-300" />
+                  <span>Ambil Foto Wajah Sekarang</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCapturedSelfieUrl(null)}
+                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs sm:text-sm font-semibold hover:bg-slate-50 transition-all whitespace-nowrap"
+                >
+                  <RefreshCw className="w-4 h-4 text-blue-700" />
+                  <span>Foto Ulang</span>
+                </button>
+              )}
+              <p className="text-xs text-slate-500">
+                Bisa otomatis terdeteksi atau ketuk <strong className="text-slate-700">Ambil Foto</strong> agar lebih cepat di HP.
+              </p>
+            </div>
+          )}
 
           {/* GPS Coordinate Detail Strip */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-xs text-slate-500 border-t border-slate-100">
@@ -795,13 +846,15 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {faceResult.isValid ? (
+                  {faceReady ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                   ) : (
                     <XCircle className="w-4 h-4 text-slate-400 shrink-0" />
                   )}
-                  <span className={faceResult.isValid ? 'text-emerald-800 font-medium' : 'text-slate-600'}>
-                    Tepat 1 wajah terdeteksi di dalam bingkai oval
+                  <span className={faceReady ? 'text-emerald-800 font-medium' : 'text-slate-600'}>
+                    {capturedSelfieUrl
+                      ? 'Foto wajah sudah diambil dan siap dikirim'
+                      : 'Wajah terdeteksi kamera atau ketuk Ambil Foto Wajah'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">

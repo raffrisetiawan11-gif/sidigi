@@ -83,6 +83,7 @@ export default function App() {
     readStudentSession()
   );
   const [supervisorBypass, setSupervisorBypass] = useState(false);
+  const [manualSwitch, setManualSwitch] = useState(false);
 
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [studentsLoaded, setStudentsLoaded] = useState(false);
@@ -200,6 +201,7 @@ export default function App() {
     };
     setVerifiedSession(session);
     setSupervisorBypass(false);
+    setManualSwitch(false);
     handleSelectStudent(student.id);
     try {
       window.localStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify(session));
@@ -211,6 +213,7 @@ export default function App() {
   const handleSwitchStudent = () => {
     setVerifiedSession(null);
     setSupervisorBypass(false);
+    setManualSwitch(true);
     try {
       window.localStorage.removeItem(STUDENT_SESSION_KEY);
     } catch {
@@ -237,6 +240,7 @@ export default function App() {
   const handleSignOut = async () => {
     setVerifiedSession(null);
     setSupervisorBypass(false);
+    setManualSwitch(false);
     try {
       window.localStorage.removeItem(STUDENT_SESSION_KEY);
     } catch {
@@ -336,7 +340,15 @@ export default function App() {
     );
   }
 
-  const verifiedStudent =
+  const normalizedUserEmail = (user.email || '').trim().toLowerCase();
+  const emailMatchedStudent =
+    !isAdmin && !manualSwitch && normalizedUserEmail
+      ? students.find(
+          (s) => (s.loginEmail || '').trim().toLowerCase() === normalizedUserEmail
+        ) || null
+      : null;
+
+  const sessionVerifiedStudent =
     !isAdmin &&
     user &&
     verifiedSession &&
@@ -345,6 +357,8 @@ export default function App() {
           (s) => s.id === verifiedSession.studentId && s.pinHash === verifiedSession.pinHash
         ) || null
       : null;
+
+  const verifiedStudent = sessionVerifiedStudent || emailMatchedStudent;
 
   const shouldShowStudentLoginGate =
     !isAdmin && !verifiedStudent && !(supervisorBypass && activeTab === 'pamong');

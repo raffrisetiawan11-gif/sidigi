@@ -321,3 +321,60 @@ export const HistoryDuotoneIcon: React.FC<IconProps> = ({ className = 'w-4 h-4' 
     />
   </svg>
 );
+
+/**
+ * Sub-Menu Master Data: Akses Login Perangkat (Email & Nama)
+ */
+export const LoginDeviceDuotoneIcon: React.FC<IconProps> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <rect
+      x="6.5"
+      y="3.5"
+      width="11"
+      height="17"
+      rx="2.6"
+      fill="currentColor"
+      fillOpacity="0.16"
+      stroke="currentColor"
+      strokeWidth="1.85"
+    />
+    <path
+      d="M10 6.2H14M12 17.3H12.01"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+    />
+    <circle cx="12" cy="10.8" r="1.7" stroke="currentColor" strokeWidth="1.7" />
+    <path
+      d="M9.3 14.7C9.9 13.6 10.85 13 12 13C13.15 13 14.1 13.6 14.7 14.7"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+/**
+ * Sub-Menu Master Data: Backup & Restore File
+ */
+export const BackupRestoreDuotoneIcon: React.FC<IconProps> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <path
+      d="M5 14.5C3.9 14.5 3 13.6 3 12.5C3 11.4 3.9 10.5 5 10.5C5.2 7.4 7.8 5 11 5C14 5 16.5 7.1 17 10C19.2 10.1 21 11.9 21 14C21 16.2 19.2 18 17 18H6.5C5.1 18 4 16.9 4 15.5"
+      fill="currentColor"
+      fillOpacity="0.14"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M12 10.5V16.5M12 16.5L9.5 14M12 16.5L14.5 14"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
