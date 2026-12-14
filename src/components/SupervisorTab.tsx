@@ -589,9 +589,9 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
   // --- Locked PIN Screen ---
   if (!unlocked) {
     return (
-      <div className="max-w-md mx-auto my-8 bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 space-y-5">
+      <div className="max-w-md mx-auto my-8 bg-white border border-sky-200 shadow-lg shadow-sky-900/5 rounded-2xl p-6 sm:p-7 space-y-5">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/25 flex items-center justify-center shrink-0">
             <Lock className="w-5 h-5" />
           </div>
           <div>
@@ -614,7 +614,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                 setPinError('');
               }}
               placeholder="Masukkan PIN Guru Pamong"
-              className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 font-mono tracking-wider text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-sky-200 bg-white text-slate-900 font-mono tracking-wider text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
             />
           </div>
 
@@ -627,7 +627,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
 
           <button
             type="submit"
-            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 transition-colors"
+            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-sm font-semibold shadow-sm shadow-sky-600/20 transition-all"
           >
             <Unlock className="w-4 h-4" />
             <span>Buka Panel Guru Pamong</span>
@@ -640,7 +640,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
   return (
     <div className="space-y-8">
       {/* Header + Sub-menu Switcher */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-sky-200 pb-5">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight text-balance">
             Panel Guru Pamong & Rekap Penilaian
@@ -651,7 +651,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/70">
+          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-sky-100/80 rounded-2xl border border-sky-200/80">
             <button
               type="button"
               onClick={() => setSubTab('validasi')}
@@ -746,7 +746,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
         <section className="space-y-5">
           {/* Filters */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl w-fit">
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-sky-100/80 border border-sky-200/80 rounded-xl w-fit">
               {(
                 [
                   { id: 'Semua', icon: <Layers className="w-3.5 h-3.5" />, activeTone: 'text-slate-900' },
@@ -943,7 +943,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                           type="button"
                           disabled={!isAdmin || isSaving}
                           onClick={() => handleSaveJournalReview(j)}
-                          className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 disabled:bg-slate-300 disabled:text-slate-500 transition-colors"
+                          className="w-full min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-sky-700 disabled:from-slate-300 disabled:to-slate-300 disabled:text-slate-500 transition-colors"
                         >
                           <Save className="w-4 h-4" />
                           <span>{isSaving ? 'Menyimpan...' : 'Simpan'}</span>
@@ -987,7 +987,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setGradePrintOpen(true)}
-                  className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors whitespace-nowrap"
+                  className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700 transition-colors whitespace-nowrap"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Pratinjau & Cetak</span>
@@ -1239,7 +1239,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                     type="button"
                     disabled={!isAdmin || savingRubric}
                     onClick={handleSaveRubric}
-                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:bg-slate-300 disabled:text-slate-500 transition-colors"
+                    className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700 disabled:bg-slate-300 disabled:text-slate-500 transition-colors"
                   >
                     <Save className="w-4 h-4" />
                     <span>{savingRubric ? 'Menyimpan...' : 'Simpan Bobot & Aspek'}</span>
@@ -1408,7 +1408,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
               <button
                 type="button"
                 onClick={onNavigateToMaster}
-                className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors shrink-0 whitespace-nowrap"
+                className="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700 transition-colors shrink-0 whitespace-nowrap"
               >
                 <Database className="w-4 h-4" />
                 <span>Buka Menu Master Data</span>
@@ -1430,7 +1430,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                   type="button"
                   onClick={() => setAttendancePrintOpen(true)}
                   disabled={attendances.length === 0 && students.length === 0}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:bg-slate-200 disabled:text-slate-400 whitespace-nowrap"
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700 disabled:bg-slate-200 disabled:text-slate-400 whitespace-nowrap"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Pratinjau & Cetak Absen</span>
@@ -1600,7 +1600,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                   type="button"
                   onClick={() => setAttendancePrintOpen(true)}
                   disabled={filteredAttendances.length === 0 && attendanceSummaries.length === 0}
-                  className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:bg-slate-200 disabled:text-slate-400 transition-colors whitespace-nowrap"
+                  className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700 disabled:bg-slate-200 disabled:text-slate-400 transition-colors whitespace-nowrap"
                 >
                   <Printer className="w-4 h-4" />
                   <span>Pratinjau & Cetak</span>
@@ -2022,7 +2022,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                       onClick={() => toggleEditCategory(cat)}
                       className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors ${
                         active
-                          ? 'border-blue-700 bg-blue-700 text-white font-semibold'
+                          ? 'border-blue-700 bg-gradient-to-r from-blue-600 to-sky-600 text-white font-semibold'
                           : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
                       }`}
                     >
@@ -2074,7 +2074,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
               <button
                 type="submit"
                 disabled={savingAdminEdit}
-                className="min-h-[42px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:opacity-60"
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700 disabled:opacity-60"
               >
                 <Save className="w-4 h-4" />
                 <span>{savingAdminEdit ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
@@ -2276,7 +2276,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
               <button
                 type="submit"
                 disabled={savingAttendanceEdit}
-                className="min-h-[42px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:opacity-60"
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700 disabled:opacity-60"
               >
                 <Save className="w-4 h-4" />
                 <span>{savingAttendanceEdit ? 'Menyimpan...' : 'Simpan Perubahan'}</span>

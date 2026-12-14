@@ -455,7 +455,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
   return (
     <div className="space-y-8">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-sky-200 pb-5">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight text-balance">
             Absensi Wajah & Validasi GPS
@@ -469,8 +469,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         {/* Real-time GPS Status Badge (Paired icon + text, never hue-only) */}
         <div className="flex flex-wrap items-center gap-3">
           {gps.status === 'loading' && (
-            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-sm font-medium">
-              <RefreshCw className="w-4 h-4 animate-spin text-blue-700" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-sky-100/80 border border-sky-200 text-sky-900 text-sm font-medium">
+              <RefreshCw className="w-4 h-4 animate-spin text-sky-600" />
               <span>Mencari titik GPS...</span>
             </div>
           )}
@@ -503,9 +503,9 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
           <button
             type="button"
             onClick={refreshGpsOnce}
-            className="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 active:scale-[0.98] transition-all whitespace-nowrap shrink-0"
+            className="min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-sky-200 bg-white text-sky-900 text-sm font-semibold hover:bg-sky-50 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 shadow-xs"
           >
-            <MapPin className="w-4 h-4 text-blue-700" />
+            <MapPin className="w-4 h-4 text-sky-600" />
             <span>Perbarui GPS</span>
           </button>
         </div>
@@ -514,10 +514,10 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
       {/* Main 2-Column Interactive Stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left: Live Camera & Face Oval Scanner */}
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-7 bg-white border border-sky-200/90 shadow-sm shadow-sky-900/[0.04] rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <ScanFace className="w-5 h-5 text-blue-700" />
+              <ScanFace className="w-5 h-5 text-sky-600" />
               <h2 className="text-base font-bold text-slate-900">Foto Wajah Langsung (HP Friendly)</h2>
             </div>
             <span className="text-xs font-mono text-slate-500">
@@ -626,18 +626,18 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 <button
                   type="button"
                   onClick={handleCaptureSelfieNow}
-                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-slate-800 active:scale-[0.99] transition-all whitespace-nowrap"
+                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-sky-600/20 active:scale-[0.99] transition-all whitespace-nowrap"
                 >
-                  <Camera className="w-4 h-4 text-sky-300" />
+                  <Camera className="w-4 h-4 text-sky-100" />
                   <span>Ambil Foto Wajah Sekarang</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setCapturedSelfieUrl(null)}
-                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs sm:text-sm font-semibold hover:bg-slate-50 transition-all whitespace-nowrap"
+                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-sky-200 bg-sky-50/70 text-sky-900 text-xs sm:text-sm font-semibold hover:bg-sky-100 transition-all whitespace-nowrap"
                 >
-                  <RefreshCw className="w-4 h-4 text-blue-700" />
+                  <RefreshCw className="w-4 h-4 text-sky-600" />
                   <span>Foto Ulang</span>
                 </button>
               )}
@@ -678,10 +678,10 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         {/* Right: Attendance Form */}
         <form
           onSubmit={handleSubmitAttendance}
-          className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between gap-5"
+          className="lg:col-span-5 bg-white border border-sky-200/90 shadow-sm shadow-sky-900/[0.04] rounded-2xl p-5 flex flex-col justify-between gap-5"
         >
           <div className="space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center justify-between border-b border-sky-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">Formulir Absensi</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -689,8 +689,8 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                 </p>
               </div>
               <div className="text-right">
-                <div className="inline-flex items-center gap-1.5 text-sm font-mono font-semibold tabular-nums text-slate-900">
-                  <Clock className="w-4 h-4 text-blue-700" />
+                <div className="inline-flex items-center gap-1.5 text-sm font-mono font-semibold tabular-nums text-sky-900">
+                  <Clock className="w-4 h-4 text-sky-600" />
                   <span>{formatTimeLabel(now)}</span>
                 </div>
                 <div
@@ -726,7 +726,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             {/* Segmented Control: Absen Masuk / Absen Pulang */}
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">Jenis Absensi</label>
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-sky-100/80 border border-sky-200/80 rounded-xl">
                 {(['Absen Masuk', 'Absen Pulang'] as AttendanceType[]).map((type) => {
                   const active = attendanceType === type;
                   return (
@@ -737,9 +737,9 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
                       className={`min-h-[46px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
                         active
                           ? type === 'Absen Masuk'
-                            ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
-                            : 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm'
-                          : 'text-slate-700 hover:text-slate-900'
+                            ? 'bg-gradient-to-r from-blue-600 to-sky-600 text-white shadow-sm'
+                            : 'bg-gradient-to-r from-sky-600 to-cyan-600 text-white shadow-sm'
+                          : 'text-sky-900/80 hover:text-sky-950'
                       }`}
                     >
                       {type === 'Absen Masuk' ? (
@@ -914,7 +914,7 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
             disabled={!canSubmit}
             className={`w-full min-h-[48px] px-5 py-3 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 transition-all ${
               canSubmit
-                ? 'bg-blue-700 text-white hover:bg-blue-800 active:scale-[0.99]'
+                ? 'bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white shadow-sm shadow-sky-600/20 active:scale-[0.99]'
                 : 'bg-slate-200 text-slate-500 cursor-not-allowed'
             }`}
           >
@@ -966,15 +966,15 @@ export const AttendanceTab: React.FC<AttendanceTabProps> = ({
         </div>
 
         {recentRecords.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center text-sm text-slate-500">
+          <div className="bg-white border border-sky-200/90 rounded-2xl p-6 text-center text-sm text-slate-500">
             Belum ada catatan absensi yang tersimpan.
           </div>
         ) : (
-          <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-100 overflow-hidden">
+          <div className="bg-white border border-sky-200/90 shadow-sm shadow-sky-900/[0.03] rounded-2xl divide-y divide-sky-100 overflow-hidden">
             {recentRecords.map((item) => (
               <div
                 key={item.id}
-                className="p-4 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                className="p-4 flex items-center justify-between gap-4 hover:bg-sky-50/50 transition-colors"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
                   <img

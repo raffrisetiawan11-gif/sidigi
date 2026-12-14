@@ -259,7 +259,7 @@ export const JournalTab: React.FC<JournalTabProps> = ({
   return (
     <div className="space-y-5 sm:space-y-7">
       {/* Header & Identitas Mahasiswa Aktif */}
-      <div className="border-b border-slate-200 pb-4 flex flex-col md:flex-row md:items-end justify-between gap-3">
+      <div className="border-b border-sky-200 pb-4 flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900 tracking-tight text-balance">
             Jurnal Mengajar Harian
@@ -323,14 +323,14 @@ export const JournalTab: React.FC<JournalTabProps> = ({
       </div>
 
       {/* Mobile View Switcher (< lg): Tulis Jurnal vs Riwayat */}
-      <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 bg-slate-200/70 rounded-xl">
+      <div className="lg:hidden grid grid-cols-2 gap-1.5 p-1 bg-sky-100/80 border border-sky-200/80 rounded-xl">
         <button
           type="button"
           onClick={() => setMobilePane('compose')}
           className={`min-h-[46px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
             mobilePane === 'compose'
-              ? 'bg-white text-emerald-800 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-white text-blue-800 shadow-sm'
+              : 'text-sky-900/80 hover:text-sky-950'
           }`}
         >
           <ComposeDuotoneIcon className="w-4 h-4 shrink-0" />
@@ -342,7 +342,7 @@ export const JournalTab: React.FC<JournalTabProps> = ({
           className={`min-h-[46px] inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${
             mobilePane === 'history'
               ? 'bg-white text-blue-800 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
+              : 'text-sky-900/80 hover:text-sky-950'
           }`}
         >
           <HistoryDuotoneIcon className="w-4 h-4 shrink-0" />
@@ -357,11 +357,11 @@ export const JournalTab: React.FC<JournalTabProps> = ({
           onSubmit={handleSubmit}
           className={`${
             mobilePane === 'compose' ? 'block' : 'hidden lg:block'
-          } lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-4 sm:p-6 space-y-5`}
+          } lg:col-span-5 bg-white border border-sky-200/90 shadow-sm shadow-sky-900/[0.04] rounded-2xl p-4 sm:p-6 space-y-5`}
         >
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between gap-2 border-b border-sky-100 pb-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <BookOpen className="w-5 h-5 text-blue-700 shrink-0" />
+              <BookOpen className="w-5 h-5 text-sky-600 shrink-0" />
               <h2 className="text-base font-bold text-slate-900 truncate">
                 {editingJournal
                   ? editingJournal.status === 'Revisi'
@@ -470,8 +470,8 @@ export const JournalTab: React.FC<JournalTabProps> = ({
                     onClick={() => toggleCategory(cat)}
                     className={`min-h-[44px] px-3 py-2 rounded-xl border text-left text-xs sm:text-sm font-medium transition-colors flex items-center justify-between gap-2 ${
                       active
-                        ? 'border-blue-700 bg-blue-700 text-white font-semibold'
-                        : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:bg-slate-100'
+                        ? 'border-blue-600 bg-gradient-to-r from-blue-600 to-sky-600 text-white font-semibold shadow-xs'
+                        : 'border-sky-200/80 bg-sky-50/50 text-slate-800 hover:bg-sky-100/70'
                     }`}
                   >
                     <span className="leading-snug">{cat}</span>
@@ -530,10 +530,10 @@ export const JournalTab: React.FC<JournalTabProps> = ({
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
                   disabled={compressing}
-                  className="min-h-[96px] border-2 border-dashed border-blue-300 rounded-2xl bg-blue-50/40 hover:bg-blue-50 transition-colors flex flex-col items-center justify-center gap-1.5 p-3 text-center"
+                  className="min-h-[96px] border-2 border-dashed border-sky-300 rounded-2xl bg-sky-50/70 hover:bg-sky-100/70 transition-colors flex flex-col items-center justify-center gap-1.5 p-3 text-center"
                 >
-                  <Camera className="w-6 h-6 text-blue-700" />
-                  <span className="text-xs sm:text-sm font-semibold text-blue-900">
+                  <Camera className="w-6 h-6 text-sky-600" />
+                  <span className="text-xs sm:text-sm font-semibold text-sky-900">
                     {compressing ? 'Memproses...' : 'Kamera HP'}
                   </span>
                   <span className="text-[11px] text-slate-500">Foto langsung</span>
@@ -626,7 +626,7 @@ export const JournalTab: React.FC<JournalTabProps> = ({
           <button
             type="submit"
             disabled={submitting || compressing || !selectedStudent}
-            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 active:scale-[0.99] disabled:bg-slate-300 disabled:text-slate-500 transition-all"
+            className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-sm font-semibold shadow-sm shadow-sky-600/20 active:scale-[0.99] disabled:from-slate-300 disabled:to-slate-300 disabled:text-slate-500 disabled:shadow-none transition-all"
           >
             <Send className="w-4 h-4" />
             <span>

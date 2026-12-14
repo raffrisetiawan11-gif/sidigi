@@ -11,8 +11,9 @@ export const PortalEmblemIcon: React.FC<IconProps> = ({ className = 'w-8 h-8' })
   <svg viewBox="0 0 36 36" fill="none" className={className} aria-hidden="true">
     <defs>
       <linearGradient id="spatnova-emblem-grad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#2563EB" />
-        <stop offset="100%" stopColor="#4F46E5" />
+        <stop offset="0%" stopColor="#38BDF8" />
+        <stop offset="55%" stopColor="#0284C7" />
+        <stop offset="100%" stopColor="#2563EB" />
       </linearGradient>
     </defs>
     <rect x="1" y="1" width="34" height="34" rx="10" fill="url(#spatnova-emblem-grad)" />

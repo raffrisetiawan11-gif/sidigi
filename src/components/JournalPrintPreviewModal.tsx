@@ -103,32 +103,32 @@ export const JournalPrintPreviewModal: React.FC<JournalPrintPreviewModalProps> =
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm overflow-y-auto print:static print:inset-auto print:bg-white print:overflow-visible"
+      className="fixed inset-0 z-50 bg-sky-950/70 backdrop-blur-sm overflow-y-auto print:static print:inset-auto print:bg-white print:overflow-visible"
       role="dialog"
       aria-modal="true"
       aria-label="Pratinjau Cetak Jurnal Harian"
     >
       {/* Top Preview Toolbar (Hidden when printing) */}
-      <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 sm:px-6 py-3 print:hidden">
+      <div className="sticky top-0 z-10 bg-white border-b border-sky-200 px-4 sm:px-6 py-3 print:hidden">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <h2 className="text-base font-bold text-slate-900">
               Pratinjau Sebelum Cetak — Jurnal Harian
             </h2>
-            <span className="text-xs font-mono tabular-nums text-slate-500">
+            <span className="text-xs font-mono tabular-nums text-sky-700">
               {printableJournals.length} entri
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
+            <div className="flex items-center gap-1 p-1 bg-sky-100/80 border border-sky-200/80 rounded-xl">
               <button
                 type="button"
                 onClick={() => setStatusFilter('all')}
                 className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                   statusFilter === 'all'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-blue-800 shadow-sm'
+                    : 'text-sky-900/80 hover:text-sky-950'
                 }`}
               >
                 Semua ({journals.length})
@@ -138,8 +138,8 @@ export const JournalPrintPreviewModal: React.FC<JournalPrintPreviewModalProps> =
                 onClick={() => setStatusFilter('approved')}
                 className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
                   statusFilter === 'approved'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-blue-800 shadow-sm'
+                    : 'text-sky-900/80 hover:text-sky-950'
                 }`}
               >
                 Disetujui ({journals.filter((j) => j.status === 'Disetujui').length})
@@ -150,7 +150,7 @@ export const JournalPrintPreviewModal: React.FC<JournalPrintPreviewModalProps> =
               type="button"
               onClick={() => window.print()}
               disabled={printableJournals.length === 0}
-              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:bg-slate-300 disabled:text-slate-500"
+              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-xs font-semibold disabled:from-slate-300 disabled:to-slate-300 disabled:text-slate-500"
             >
               <Printer className="w-4 h-4" />
               <span>Cetak Jurnal</span>

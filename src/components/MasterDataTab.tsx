@@ -237,7 +237,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
   // Strict Admin Guard
   if (!isAdmin) {
     return (
-      <div className="max-w-lg mx-auto my-10 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 text-center space-y-4">
+      <div className="max-w-lg mx-auto my-10 bg-white border border-sky-200 shadow-lg shadow-sky-900/5 rounded-2xl p-6 sm:p-8 text-center space-y-4">
         <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 flex items-center justify-center text-red-700 mx-auto">
           <ShieldAlert className="w-6 h-6" />
         </div>
@@ -253,7 +253,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
         <button
           type="button"
           onClick={onBackToAttendance}
-          className="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 transition-colors"
+          className="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-sm font-semibold transition-all"
         >
           Kembali ke Halaman Absensi
         </button>
@@ -811,10 +811,10 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
   return (
     <div className="space-y-8">
       {/* Header & Summary Strip */}
-      <div className="border-b border-slate-200 pb-5 space-y-4">
+      <div className="border-b border-sky-200 pb-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-amber-700 mb-1">
+            <div className="flex items-center gap-2 text-xs font-semibold text-sky-700 mb-1">
               <MasterDataDuotoneIcon className="w-4 h-4" />
               <span>KHUSUS ADMIN · {userEmail}</span>
             </div>
@@ -832,7 +832,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
           <span>
             Sekolah: <strong className="text-slate-900">{schoolProfile.schoolName}</strong>
           </span>
-          <span aria-hidden="true" className="text-slate-300">
+          <span aria-hidden="true" className="text-sky-300">
             ·
           </span>
           <span>
@@ -841,13 +841,13 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
               {schoolProfile.principalName || 'Belum diisi'}
             </strong>
           </span>
-          <span aria-hidden="true" className="text-slate-300">
+          <span aria-hidden="true" className="text-sky-300">
             ·
           </span>
           <span className="tabular-nums">
             Guru Pamong: <strong className="text-slate-900 font-mono">{supervisors.length}</strong>
           </span>
-          <span aria-hidden="true" className="text-slate-300">
+          <span aria-hidden="true" className="text-sky-300">
             ·
           </span>
           <span className="tabular-nums">
@@ -867,7 +867,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
                 className={`group min-h-[56px] p-2.5 rounded-xl border text-left flex items-center gap-3 transition-all duration-150 ${
                   active
                     ? item.activeCard
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50/70'
+                    : 'bg-white border-sky-200/90 text-slate-700 hover:border-sky-300 hover:bg-sky-50/70'
                 }`}
               >
                 <span
@@ -895,11 +895,11 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
       {section === 'sekolah' && (
         <form
           onSubmit={handleSaveSchoolAndPrincipal}
-          className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-6"
+          className="bg-white border border-sky-200/90 shadow-sm shadow-sky-900/[0.04] rounded-2xl p-5 sm:p-6 space-y-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 pb-4">
             <div className="flex items-center gap-2.5">
-              <Building2 className="w-5 h-5 text-blue-700" />
+              <Building2 className="w-5 h-5 text-sky-600" />
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   Data Profil Sekolah & Aturan Absensi
@@ -1081,7 +1081,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
             <button
               type="submit"
               disabled={savingProfile}
-              className="min-h-[46px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 disabled:bg-slate-300 transition-colors"
+              className="min-h-[46px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-sky-700 disabled:bg-slate-300 transition-colors"
             >
               <Save className="w-4 h-4" />
               <span>{savingProfile ? 'Menyimpan...' : 'Simpan Profil Sekolah'}</span>
@@ -1181,7 +1181,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
             <button
               type="submit"
               disabled={savingProfile}
-              className="min-h-[46px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 disabled:bg-slate-300 transition-colors"
+              className="min-h-[46px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-sky-700 disabled:bg-slate-300 transition-colors"
             >
               <Save className="w-4 h-4" />
               <span>{savingProfile ? 'Menyimpan...' : 'Simpan Data Kepala Sekolah'}</span>
@@ -1299,7 +1299,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
               <button
                 type="submit"
                 disabled={savingSupervisor}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 disabled:bg-slate-300 transition-colors"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-sky-700 disabled:bg-slate-300 transition-colors"
               >
                 {editingSupervisorId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                 <span>
@@ -1627,7 +1627,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
             <button
               type="submit"
               disabled={savingStudent}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 disabled:bg-slate-300 transition-colors"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-sky-700 disabled:bg-slate-300 transition-colors"
             >
               {editingStudentId ? <Save className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
               <span>
@@ -1824,7 +1824,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSaveNewPin(s.id)}
-                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800"
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700"
                         >
                           Simpan PIN
                         </button>
@@ -2237,7 +2237,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
                           type="button"
                           disabled={isSaving}
                           onClick={() => handleSaveStudentLoginEmail(s)}
-                          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap shrink-0"
+                          className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700 disabled:opacity-60 whitespace-nowrap shrink-0"
                         >
                           <Save className="w-3.5 h-3.5" />
                           <span>{isSaving ? 'Menyimpan...' : 'Simpan Email'}</span>
@@ -2307,7 +2307,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
                 type="button"
                 disabled={exportingBackup}
                 onClick={handleExportBackup}
-                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 disabled:bg-slate-300 transition-colors"
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-sm font-semibold hover:from-blue-700 hover:to-sky-700 disabled:bg-slate-300 transition-colors"
               >
                 <Download className="w-4 h-4" />
                 <span>{exportingBackup ? 'Mengunduh Backup...' : 'Download File Backup (.json)'}</span>

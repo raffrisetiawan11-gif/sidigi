@@ -169,19 +169,21 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
-      <header className="bg-white border-b border-slate-200 px-4 sm:px-6 h-14 sm:h-16 flex items-center">
+    <div className="min-h-screen bg-gradient-to-b from-sky-100/80 via-sky-50 to-blue-50 flex flex-col justify-between">
+      <header className="bg-gradient-to-r from-blue-600 via-blue-600 to-sky-600 border-b border-sky-400/50 shadow-sm shadow-sky-900/10 px-4 sm:px-6 h-14 sm:h-16 flex items-center">
         <div className="max-w-5xl w-full mx-auto flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <PortalEmblemIcon className="w-8 h-8 shrink-0" />
-            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
+            <span className="p-0.5 rounded-xl bg-white/95 shadow-xs">
+              <PortalEmblemIcon className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+            </span>
+            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white truncate">
               Portal Digital PLP Spatnova
             </span>
           </div>
           <button
             type="button"
             onClick={onSignOut}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100 whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-white/80 bg-white/95 text-red-700 text-xs font-semibold hover:bg-white shadow-xs whitespace-nowrap shrink-0 transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Logout</span>
@@ -190,9 +192,9 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-        <div className="max-w-lg w-full bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 space-y-5">
+        <div className="max-w-lg w-full bg-white/95 border border-sky-200 shadow-lg shadow-sky-900/5 rounded-2xl p-5 sm:p-7 space-y-5">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-blue-700">
+            <div className="flex items-center gap-2 text-xs font-semibold text-sky-700">
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>Login Awal Mahasiswa · {schoolProfile.schoolName}</span>
             </div>
@@ -205,7 +207,7 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs text-slate-500">
               <span className="truncate">
                 Akun Google aktif:{' '}
-                <span className="font-medium text-slate-700">{userName || userEmail}</span>
+                <span className="font-medium text-sky-900">{userName || userEmail}</span>
                 {userEmail && userName ? ` (${userEmail})` : ''}
               </span>
             </div>
@@ -250,7 +252,7 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
           ) : (
             <div className="space-y-4">
               {/* Mode Switcher */}
-              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+              <div className="grid grid-cols-2 gap-1 p-1 bg-sky-100/80 rounded-xl border border-sky-200/80">
                 <button
                   type="button"
                   onClick={() => {
@@ -259,11 +261,11 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
                   }}
                   className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                     loginMode === 'email'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-blue-800 shadow-xs'
+                      : 'text-sky-900/75 hover:text-sky-950'
                   }`}
                 >
-                  <Mail className="w-3.5 h-3.5 text-blue-700" />
+                  <Mail className="w-3.5 h-3.5 text-sky-600" />
                   <span>Masuk via Email</span>
                 </button>
                 <button
@@ -275,8 +277,8 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
                   }}
                   className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                     loginMode === 'picker'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-blue-800 shadow-xs'
+                      : 'text-sky-900/75 hover:text-sky-950'
                   }`}
                 >
                   <UserCheck className="w-3.5 h-3.5 text-emerald-700" />
@@ -363,7 +365,7 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
                   <button
                     type="submit"
                     disabled={verifying || !emailInput.trim() || emailPin.length !== 4}
-                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-500 transition-all"
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-sm font-semibold shadow-sm shadow-sky-600/20 active:scale-[0.99] disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-500 disabled:shadow-none transition-all"
                   >
                     <ShieldCheck className="w-4 h-4" />
                     <span>{verifying ? 'Memverifikasi...' : 'Masuk dengan Email'}</span>
@@ -477,7 +479,7 @@ export const StudentLoginGate: React.FC<StudentLoginGateProps> = ({
                   <button
                     type="submit"
                     disabled={verifying || !selectedStudent || pin.length !== 4}
-                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-500 transition-all"
+                    className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-sm font-semibold shadow-sm shadow-sky-600/20 active:scale-[0.99] disabled:from-slate-200 disabled:to-slate-200 disabled:text-slate-500 disabled:shadow-none transition-all"
                   >
                     <ShieldCheck className="w-4 h-4" />
                     <span>{verifying ? 'Memverifikasi PIN...' : 'Masuk ke Portal'}</span>

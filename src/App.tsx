@@ -325,10 +325,10 @@ export default function App() {
 
   if (!authReady || (user && !roleReady)) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="text-center space-y-2">
-          <div className="w-8 h-8 border-2 border-blue-700 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-medium text-slate-600">
+      <div className="min-h-screen bg-gradient-to-b from-sky-100/80 via-sky-50 to-blue-50 flex items-center justify-center p-6">
+        <div className="text-center space-y-2.5">
+          <div className="w-9 h-9 border-[2.5px] border-sky-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-medium text-sky-900">
             {user ? 'Memeriksa akses akun...' : 'Memuat Portal Digital PLP Spatnova...'}
           </p>
         </div>
@@ -338,12 +338,14 @@ export default function App() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
-        <header className="bg-white border-b border-slate-200 px-6 h-16 flex items-center">
+      <div className="min-h-screen bg-gradient-to-b from-sky-100/80 via-sky-50 to-blue-50 flex flex-col justify-between">
+        <header className="bg-gradient-to-r from-blue-600 via-blue-600 to-sky-600 border-b border-sky-400/50 shadow-sm shadow-sky-900/10 px-6 h-16 flex items-center">
           <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-8">
             <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
-              <PortalEmblemIcon className="w-8 h-8 shrink-0" />
-              <span className="font-display text-lg font-bold tracking-tight text-slate-900">
+              <span className="p-0.5 rounded-xl bg-white/95 shadow-xs">
+                <PortalEmblemIcon className="w-8 h-8 shrink-0" />
+              </span>
+              <span className="font-display text-lg font-bold tracking-tight text-white">
                 Portal Digital PLP Spatnova
               </span>
             </div>
@@ -351,9 +353,9 @@ export default function App() {
         </header>
 
         <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+          <div className="max-w-md w-full bg-white/95 border border-sky-200 shadow-lg shadow-sky-900/5 rounded-2xl p-6 sm:p-8 space-y-6">
             <div className="space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-700">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/25 flex items-center justify-center">
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight text-balance">
@@ -415,27 +417,27 @@ export default function App() {
               type="button"
               onClick={handleSignIn}
               disabled={authLoading}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-blue-700 text-white text-sm font-semibold hover:bg-blue-800 active:scale-[0.99] transition-all disabled:opacity-60"
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-sm font-semibold shadow-sm shadow-sky-600/25 active:scale-[0.99] transition-all disabled:opacity-60"
             >
               <LogIn className="w-4 h-4" />
               <span>{authLoading ? 'Menghubungkan...' : 'Masuk dengan Akun Google'}</span>
             </button>
 
-            <div className="pt-4 border-t border-slate-100 grid grid-cols-3 gap-3 text-center text-xs font-medium text-slate-600">
+            <div className="pt-4 border-t border-sky-100 grid grid-cols-3 gap-3 text-center text-xs font-medium text-slate-600">
               <div className="space-y-2">
-                <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center mx-auto">
+                <div className="w-11 h-11 rounded-2xl bg-sky-50 border border-sky-200 text-sky-600 flex items-center justify-center mx-auto">
                   <AbsensiDuotoneIcon className="w-5 h-5" />
                 </div>
                 <p>Absensi GPS</p>
               </div>
               <div className="space-y-2">
-                <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mx-auto">
                   <JurnalDuotoneIcon className="w-5 h-5" />
                 </div>
                 <p>Jurnal Harian</p>
               </div>
               <div className="space-y-2">
-                <div className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center mx-auto">
+                <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center mx-auto">
                   <PamongDuotoneIcon className="w-5 h-5" />
                 </div>
                 <p>Panel Pamong</p>
@@ -444,7 +446,7 @@ export default function App() {
           </div>
         </main>
 
-        <footer className="py-4 px-6 text-center text-xs text-slate-500">
+        <footer className="py-4 px-6 text-center text-xs text-sky-800/75">
           Portal Digital PLP Spatnova · Sinkronisasi Database Sekolah Mitra
         </footer>
       </div>
@@ -453,8 +455,8 @@ export default function App() {
 
   if (!user.emailVerified) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+      <div className="min-h-screen bg-gradient-to-b from-sky-100/80 via-sky-50 to-blue-50 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-sky-200 shadow-lg shadow-sky-900/5 rounded-2xl p-6 space-y-4">
           <div className="flex items-center gap-3 text-amber-700">
             <AlertTriangle className="w-6 h-6 shrink-0" />
             <h2 className="text-lg font-bold text-slate-900">Email Belum Terverifikasi</h2>
@@ -487,8 +489,8 @@ export default function App() {
       // keep raw message
     }
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+      <div className="min-h-screen bg-gradient-to-b from-sky-100/80 via-sky-50 to-blue-50 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-sky-200 shadow-lg shadow-sky-900/5 rounded-2xl p-6 space-y-4">
           <div className="flex items-center gap-3 text-red-700">
             <AlertTriangle className="w-6 h-6 shrink-0" />
             <h2 className="text-lg font-bold text-slate-900">Gagal Memuat Data Portal</h2>
@@ -501,7 +503,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 transition-colors"
+              className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 text-white text-xs font-semibold hover:from-blue-700 hover:to-sky-700 transition-colors"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Muat Ulang</span>
@@ -545,10 +547,10 @@ export default function App() {
 
   if (!isAdmin && !verifiedStudent && !studentsLoaded && !(supervisorBypass && activeTab === 'pamong')) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="text-center space-y-2">
-          <div className="w-8 h-8 border-2 border-blue-700 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-medium text-slate-600">
+      <div className="min-h-screen bg-gradient-to-b from-sky-100/80 via-sky-50 to-blue-50 flex items-center justify-center p-6">
+        <div className="text-center space-y-2.5">
+          <div className="w-9 h-9 border-[2.5px] border-sky-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-medium text-sky-900">
             Menyinkronkan akun {user.email || ''}...
           </p>
         </div>
@@ -643,18 +645,20 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col pb-20 md:pb-8">
-      {/* Clean 3-Zone Top Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 h-14 md:h-16 flex items-center">
+    <div className="min-h-screen bg-gradient-to-b from-sky-100/70 via-sky-50/90 to-blue-50/60 flex flex-col pb-20 md:pb-8">
+      {/* Clean 3-Zone Bright Blue Top Bar */}
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-blue-600 via-blue-600 to-sky-600 border-b border-sky-400/50 shadow-sm shadow-sky-900/10 px-4 sm:px-6 h-14 md:h-16 flex items-center">
         <div className="max-w-6xl w-full mx-auto flex items-center justify-between gap-8">
           {/* Zone 1: Brand Title */}
           <button
             type="button"
             onClick={() => setActiveTab('absensi')}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-lg"
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
           >
-            <PortalEmblemIcon className="w-8 h-8 shrink-0" />
-            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900">
+            <span className="p-0.5 rounded-xl bg-white/95 shadow-xs">
+              <PortalEmblemIcon className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+            </span>
+            <span className="font-display text-base sm:text-lg font-bold tracking-tight text-white">
               Portal Digital PLP Spatnova
             </span>
           </button>
@@ -670,13 +674,15 @@ export default function App() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`group h-16 px-1 inline-flex items-center gap-2 text-sm font-semibold border-b-2 transition-all duration-150 whitespace-nowrap shrink-0 ${
                     active
-                      ? `${tab.activeBorderClass} ${tab.activeTextClass}`
-                      : 'border-transparent text-slate-600 hover:text-slate-900'
+                      ? 'border-white text-white'
+                      : 'border-transparent text-sky-100 hover:text-white'
                   }`}
                 >
                   <span
                     className={`w-7 h-7 rounded-lg flex items-center justify-center transition-transform duration-150 group-hover:scale-105 ${
-                      active ? tab.activeTileClass : tab.idleTileClass
+                      active
+                        ? 'bg-white text-blue-600 shadow-sm'
+                        : 'bg-white/15 text-white group-hover:bg-white/25'
                     }`}
                   >
                     {tab.icon}
@@ -693,7 +699,7 @@ export default function App() {
               type="button"
               onClick={() => setLogoutConfirmOpen(true)}
               title={`Logout dari ${user.email || 'akun'}`}
-              className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-red-200 bg-red-50/80 text-red-700 text-xs font-semibold hover:bg-red-100 transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-white/80 bg-white/95 text-red-700 text-xs font-semibold hover:bg-white shadow-xs transition-colors whitespace-nowrap shrink-0"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Logout</span>
@@ -763,9 +769,9 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Bottom Tab Bar (Thumb Zone with Modern Squircle Active Indicator) */}
+      {/* Mobile Bottom Tab Bar (Thumb Zone with Bright Blue Squircle Active Indicator) */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-sky-200 shadow-[0_-4px_20px_-6px_rgba(2,132,199,0.16)]"
         aria-label="Navigasi Ponsel"
       >
         <div className={`grid ${isAdmin ? 'grid-cols-4' : 'grid-cols-3'} h-16 px-1.5`}>
@@ -797,14 +803,14 @@ export default function App() {
       {/* Account & Logout Modal */}
       {logoutConfirmOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-sky-950/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => !signingOut && setLogoutConfirmOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-w-md w-full bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4"
+            className="max-w-md w-full bg-white rounded-2xl border border-sky-200 shadow-xl shadow-sky-900/15 p-5 sm:p-6 space-y-4"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+            <div className="flex items-start justify-between gap-3 border-b border-sky-100 pb-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-700 flex items-center justify-center shrink-0">
                   <LogOut className="w-5 h-5" />
@@ -818,15 +824,15 @@ export default function App() {
                 type="button"
                 disabled={signingOut}
                 onClick={() => setLogoutConfirmOpen(false)}
-                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"
+                className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:bg-sky-50"
                 aria-label="Tutup dialog logout"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-              <p className="text-slate-500">Sesi Aktif Saat Ini</p>
+            <div className="p-3.5 rounded-xl bg-sky-50/80 border border-sky-200 text-xs space-y-1">
+              <p className="text-sky-800">Sesi Aktif Saat Ini</p>
               <p className="font-semibold text-slate-900">
                 {user.displayName || user.email}
               </p>

@@ -77,19 +77,19 @@ export const AttendancePrintPreviewModal: React.FC<AttendancePrintPreviewModalPr
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm overflow-y-auto print:static print:inset-auto print:bg-white print:overflow-visible"
+      className="fixed inset-0 z-50 bg-sky-950/70 backdrop-blur-sm overflow-y-auto print:static print:inset-auto print:bg-white print:overflow-visible"
       role="dialog"
       aria-modal="true"
       aria-label="Pratinjau Cetak Rekap Absensi"
     >
       {/* Top Preview Toolbar (Hidden when printing) */}
-      <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 sm:px-6 py-3 print:hidden">
+      <div className="sticky top-0 z-10 bg-white border-b border-sky-200 px-4 sm:px-6 py-3 print:hidden">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <h2 className="text-base font-bold text-slate-900">
               Pratinjau Sebelum Cetak — Rekapitulasi Absensi
             </h2>
-            <span className="text-xs font-mono tabular-nums text-slate-500">
+            <span className="text-xs font-mono tabular-nums text-sky-700">
               {summaries.length} mahasiswa · {records.length} catatan
             </span>
           </div>
@@ -111,7 +111,7 @@ export const AttendancePrintPreviewModal: React.FC<AttendancePrintPreviewModalPr
                 })
               }
               disabled={!hasPrintableData}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-sky-200 bg-white text-slate-800 text-xs font-semibold hover:bg-sky-50 disabled:opacity-40 whitespace-nowrap"
             >
               <FileDown className="w-4 h-4 text-red-700" />
               <span>Download PDF</span>
@@ -121,7 +121,7 @@ export const AttendancePrintPreviewModal: React.FC<AttendancePrintPreviewModalPr
               type="button"
               onClick={() => window.print()}
               disabled={!hasPrintableData}
-              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 disabled:bg-slate-300 disabled:text-slate-500 whitespace-nowrap"
+              className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-600 hover:from-blue-700 hover:to-sky-700 text-white text-xs font-semibold disabled:from-slate-300 disabled:to-slate-300 disabled:text-slate-500 whitespace-nowrap"
             >
               <Printer className="w-4 h-4" />
               <span>Cetak Absensi</span>
