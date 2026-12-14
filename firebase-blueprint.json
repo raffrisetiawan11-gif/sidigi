@@ -1,0 +1,528 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Mahasiswa peserta PPL atau KKN yang terdaftar di sekolah mitra.",
+      "type": "object",
+      "properties": {
+        "portalCode": {
+          "type": "string",
+          "description": "Kode identifikasi portal sekolah.",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "nim": {
+          "type": "string",
+          "description": "Nomor Induk Mahasiswa.",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9._-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Nama lengkap mahasiswa.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "prodiCampus": {
+          "type": "string",
+          "description": "Program studi dan asal kampus.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "supervisorId": {
+          "type": "string",
+          "description": "ID referensi Guru Pamong dari Master Data.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "supervisorName": {
+          "type": "string",
+          "description": "Nama Guru Pamong pembimbing.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "pinHash": {
+          "type": "string",
+          "description": "Hash SHA-256 dari PIN 4 digit mahasiswa.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "teachingScore": {
+          "type": "number",
+          "description": "Nilai praktik mengajar (0-100) dari Guru Pamong."
+        },
+        "customScores": {
+          "type": "object",
+          "description": "Peta nilai per aspek penilaian manual berdasarkan ID aspek."
+        },
+        "createdByUid": {
+          "type": "string",
+          "description": "UID pembuat data mahasiswa.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir."
+        }
+      },
+      "required": [
+        "portalCode",
+        "nim",
+        "fullName",
+        "prodiCampus",
+        "supervisorName",
+        "pinHash",
+        "teachingScore",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Catatan absensi masuk atau pulang dengan validasi GPS <= 100m, snapshot wajah, dan ID perangkat.",
+      "type": "object",
+      "properties": {
+        "portalCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "studentNim": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Absen Masuk", "Absen Pulang"]
+        },
+        "punctualityStatus": {
+          "type": "string",
+          "enum": ["Tepat Waktu", "TL", "Terlambat", "PSW", "Absen Pulang"]
+        },
+        "distanceMeters": {
+          "type": "number"
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "faceConfidence": {
+          "type": "number"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+        },
+        "selfieDataUrl": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 350000
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "timeLabel": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "portalCode",
+        "studentId",
+        "studentName",
+        "studentNim",
+        "type",
+        "punctualityStatus",
+        "distanceMeters",
+        "latitude",
+        "longitude",
+        "faceConfidence",
+        "deviceId",
+        "selfieDataUrl",
+        "dateKey",
+        "timeLabel",
+        "submittedByUid",
+        "createdAt"
+      ]
+    },
+    "Journal": {
+      "title": "Journal",
+      "description": "Jurnal kegiatan harian mahasiswa PPL/KKN beserta dokumentasi foto dan validasi Guru Pamong.",
+      "type": "object",
+      "properties": {
+        "portalCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "studentNim": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "activityDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Praktik Mengajar di Kelas",
+            "Menyusun Perangkat Ajar",
+            "Piket & Administrasi",
+            "Bimbingan Guru Pamong",
+            "Program Sekolah",
+            "Program Kerja PLP"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 3000
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 450000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Menunggu", "Disetujui", "Revisi"]
+        },
+        "score": {
+          "type": "number"
+        },
+        "feedbackNote": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "reviewedByEmail": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "submittedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "portalCode",
+        "studentId",
+        "studentName",
+        "studentNim",
+        "activityDate",
+        "category",
+        "description",
+        "photoDataUrl",
+        "status",
+        "score",
+        "feedbackNote",
+        "reviewedByEmail",
+        "submittedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuthorizedTeacher": {
+      "title": "AuthorizedTeacher",
+      "description": "Email Guru Pamong tambahan yang diotorisasi oleh admin utama.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "addedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "name", "addedByUid", "createdAt"]
+    },
+    "PortalMeta": {
+      "title": "PortalMeta",
+      "description": "Penanda inisialisasi awal data contoh mahasiswa.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean"
+        },
+        "seededByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seeded", "seededByUid", "createdAt"]
+    },
+    "GradingConfig": {
+      "title": "GradingConfig",
+      "description": "Konfigurasi aspek dan bobot penilaian PPL & KKN yang diatur Guru Pamong.",
+      "type": "object",
+      "properties": {
+        "portalCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "aspects": {
+          "type": "array",
+          "description": "Daftar aspek penilaian beserta bobot persen dan sumber nilainya."
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["portalCode", "aspects", "updatedByEmail", "updatedAt"]
+    },
+    "SchoolProfile": {
+      "title": "SchoolProfile",
+      "description": "Data profil sekolah mitra, konfigurasi GPS/jam masuk, serta identitas Kepala Sekolah.",
+      "type": "object",
+      "properties": {
+        "portalCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "npsn": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "phoneEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "maxRadiusMeters": {
+          "type": "number"
+        },
+        "onTimeHour": {
+          "type": "number"
+        },
+        "onTimeMinute": {
+          "type": "number"
+        },
+        "principalName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "principalNip": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "principalTitle": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "portalCode",
+        "schoolName",
+        "npsn",
+        "address",
+        "city",
+        "phoneEmail",
+        "latitude",
+        "longitude",
+        "maxRadiusMeters",
+        "onTimeHour",
+        "onTimeMinute",
+        "principalName",
+        "principalNip",
+        "principalTitle",
+        "updatedByEmail",
+        "updatedAt"
+      ]
+    },
+    "Supervisor": {
+      "title": "Supervisor",
+      "description": "Master data Guru Pamong dan Guru Koordinator PLP sekolah mitra.",
+      "type": "object",
+      "properties": {
+        "portalCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "nip": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Guru Pamong", "Guru Koordinator", "Guru Pamong & Koordinator"]
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "portalCode",
+        "fullName",
+        "nip",
+        "role",
+        "subject",
+        "email",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Master daftar mahasiswa PPL & KKN beserta nilai praktik mengajar dan aspek tambahan."
+    },
+    "/attendances/{attendanceId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Log absensi wajah dan GPS mahasiswa."
+    },
+    "/journals/{journalId}": {
+      "schema": { "$ref": "#/entities/Journal" },
+      "description": "Jurnal kegiatan harian mahasiswa dan status validasi Guru Pamong."
+    },
+    "/authorized_teachers/{teacherEmail}": {
+      "schema": { "$ref": "#/entities/AuthorizedTeacher" },
+      "description": "Daftar email Guru Pamong yang diberi akses admin."
+    },
+    "/portal_meta/{metaId}": {
+      "schema": { "$ref": "#/entities/PortalMeta" },
+      "description": "Metadata status seeding awal portal."
+    },
+    "/grading_config/{configId}": {
+      "schema": { "$ref": "#/entities/GradingConfig" },
+      "description": "Konfigurasi bobot dan aspek penilaian oleh Guru Pamong."
+    },
+    "/school_profile/{profileId}": {
+      "schema": { "$ref": "#/entities/SchoolProfile" },
+      "description": "Profil sekolah mitra, konfigurasi GPS/jam masuk, dan data Kepala Sekolah."
+    },
+    "/supervisors/{supervisorId}": {
+      "schema": { "$ref": "#/entities/Supervisor" },
+      "description": "Master data Guru Pamong dan Guru Koordinator."
+    }
+  }
+}

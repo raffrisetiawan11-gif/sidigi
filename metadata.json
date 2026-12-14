@@ -1,0 +1,6 @@
+{
+  "name": "Portal Digital PPL & KKN",
+  "description": "Sistem absensi GPS dan pemindai wajah, jurnal kegiatan harian, serta panel penilaian Guru Pamong untuk mahasiswa PPL dan KKN.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
