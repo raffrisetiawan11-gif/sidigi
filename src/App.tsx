@@ -53,7 +53,10 @@ function formatFirebaseAuthError(err: unknown): string {
     return 'Jendela pemilihan akun Google ditutup sebelum proses masuk selesai. Silakan klik "Masuk dengan Akun Google" lagi.';
   }
   if (code === 'auth/unauthorized-domain') {
-    return 'Domain aplikasi belum terdaftar di Firebase Authorized Domains. Hubungi pengelola aplikasi untuk menambahkan domain ini.';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return host
+      ? `Domain aplikasi (${host}) belum terdaftar di Firebase Authorized Domains. Tambahkan domain ini di Firebase Console (Authentication → Settings → Authorized domains).`
+      : 'Domain aplikasi belum terdaftar di Firebase Authorized Domains. Hubungi pengelola aplikasi untuk menambahkan domain ini.';
   }
   if (code === 'auth/network-request-failed') {
     return 'Koneksi internet bermasalah saat menghubungi layanan login Google. Periksa jaringan Anda lalu coba lagi.';
@@ -98,6 +101,8 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
+  const [copiedDomain, setCopiedDomain] = useState(false);
   const [logoutNotice, setLogoutNotice] = useState<string | null>(null);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -264,14 +269,32 @@ export default function App() {
 
   const handleSignIn = async () => {
     setAuthError(null);
+    setAuthErrorCode(null);
+    setCopiedDomain(false);
     setLogoutNotice(null);
     setAuthLoading(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      setAuthErrorCode(code || null);
       setAuthError(formatFirebaseAuthError(err));
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  const handleCopyCurrentHost = async () => {
+    try {
+      const host = typeof window !== 'undefined' ? window.location.hostname : '';
+      if (!host) return;
+      await navigator.clipboard.writeText(host);
+      setCopiedDomain(true);
+    } catch {
+      // ignore clipboard errors
     }
   };
 
@@ -355,8 +378,36 @@ export default function App() {
             )}
 
             {authError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium leading-relaxed">
-                {authError}
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium leading-relaxed space-y-2">
+                <p>{authError}</p>
+                {authErrorCode === 'auth/unauthorized-domain' && typeof window !== 'undefined' && (
+                  <div className="pt-2 border-t border-red-200/80 space-y-2 text-[11px] text-red-900 font-normal">
+                    <div className="flex items-center justify-between gap-2 bg-white/90 border border-red-200 rounded-lg px-2.5 py-1.5">
+                      <code className="font-mono text-[11px] truncate select-all">
+                        {window.location.hostname}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={handleCopyCurrentHost}
+                        className="shrink-0 px-2 py-1 rounded-md bg-red-100 hover:bg-red-200 text-red-900 font-semibold transition-colors"
+                      >
+                        {copiedDomain ? 'Tersalin' : 'Salin Domain'}
+                      </button>
+                    </div>
+                    <p className="text-red-800">
+                      Buka{' '}
+                      <a
+                        href="https://console.firebase.google.com/project/gen-lang-client-0827063115/authentication/settings"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline font-semibold hover:text-red-950"
+                      >
+                        Firebase Console → Authorized Domains
+                      </a>{' '}
+                      lalu klik <strong>Add domain</strong> dan tempel domain di atas.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 
