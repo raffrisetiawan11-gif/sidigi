@@ -244,6 +244,9 @@ export const GradePrintPreviewModal: React.FC<GradePrintPreviewModalProps> = ({
                     </th>
                     <th className="border border-slate-400 py-2 px-2 text-right">Hadir</th>
                     <th className="border border-slate-400 py-2 px-2 text-right">Telat</th>
+                    <th className="border border-slate-400 py-2 px-2 text-right">
+                      Jurnal Disetujui
+                    </th>
                     {aspects.map((asp) => (
                       <th key={asp.id} className="border border-slate-400 py-2 px-2 text-right">
                         {asp.name} ({asp.weight}%)
@@ -283,6 +286,9 @@ export const GradePrintPreviewModal: React.FC<GradePrintPreviewModalProps> = ({
                         </td>
                         <td className="border border-slate-400 py-2 px-2 text-right font-mono tabular-nums">
                           {row.totalLate}
+                        </td>
+                        <td className="border border-slate-400 py-2 px-2 text-right font-mono tabular-nums">
+                          {row.approvedJournalCount}
                         </td>
                         {aspects.map((asp) => (
                           <td

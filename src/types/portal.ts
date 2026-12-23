@@ -170,6 +170,9 @@ export interface StudentGradeSummary {
   totalCheckout: number;
   disciplineScore: number;
   approvedJournalCount: number;
+  totalJournalCount: number;
+  pendingJournalCount: number;
+  revisionJournalCount: number;
   avgJournalScore: number;
   teachingScore: number;
   aspectScores: Record<string, number>;

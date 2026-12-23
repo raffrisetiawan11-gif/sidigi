@@ -210,6 +210,31 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
     [students, attendances, journals, gradingAspects]
   );
 
+  const journalRecapTotals = useMemo(() => {
+    let approved = 0;
+    let pending = 0;
+    let revision = 0;
+    let total = 0;
+    for (const j of journals) {
+      total += 1;
+      const st = (j.status || '').trim();
+      if (st === 'Disetujui') approved += 1;
+      else if (st === 'Menunggu') pending += 1;
+      else if (st === 'Revisi') revision += 1;
+    }
+    return { approved, pending, revision, total };
+  }, [journals]);
+
+  const handleInspectStudentJournals = (
+    targetStudentId: string,
+    status: 'Semua' | JournalStatus
+  ) => {
+    setStudentFilter(targetStudentId);
+    setStatusFilter(status);
+    setSubTab('validasi');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const filteredAttendances = useMemo(() => {
     return attendances.filter((a) => {
       if (absenStudentFilter && a.studentId !== absenStudentFilter) return false;
@@ -1260,14 +1285,55 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
               </div>
             )}
 
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+            {/* Ringkasan Rekap Jurnal Otomatis */}
+            <div className="bg-white border border-sky-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-3 flex-1">
+                <div>
+                  <p className="text-xs text-slate-500">Jurnal Disetujui</p>
+                  <p className="text-xl font-bold font-mono tabular-nums text-emerald-700 mt-0.5">
+                    {journalRecapTotals.approved}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Menunggu Validasi</p>
+                  <p className="text-xl font-bold font-mono tabular-nums text-amber-700 mt-0.5">
+                    {journalRecapTotals.pending}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Perlu Revisi</p>
+                  <p className="text-xl font-bold font-mono tabular-nums text-rose-700 mt-0.5">
+                    {journalRecapTotals.revision}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-slate-500">Total Jurnal Masuk</p>
+                  <p className="text-xl font-bold font-mono tabular-nums text-sky-900 mt-0.5">
+                    {journalRecapTotals.total}
+                  </p>
+                </div>
+              </div>
+              {journalRecapTotals.pending > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleInspectStudentJournals('', 'Menunggu')}
+                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Validasi {journalRecapTotals.pending} Menunggu</span>
+                </button>
+              )}
+            </div>
+
+            <div className="bg-white border border-sky-200/90 shadow-sm shadow-sky-900/[0.03] rounded-2xl overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[820px]">
+                <table className="w-full text-left border-collapse min-w-[880px]">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                    <tr className="border-b border-sky-200 bg-sky-50/70 text-xs font-semibold text-slate-700">
                       <th className="py-3.5 px-4">Mahasiswa</th>
                       <th className="py-3.5 px-3 text-right">Hadir</th>
                       <th className="py-3.5 px-3 text-right">Terlambat</th>
+                      <th className="py-3.5 px-3 text-right whitespace-nowrap">Jurnal Disetujui</th>
                       {gradingAspects.map((asp) => (
                         <th key={asp.id} className="py-3.5 px-3 text-right whitespace-nowrap">
                           {asp.name} ({asp.weight}%)
@@ -1281,7 +1347,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                     {gradeSummaries.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={5 + gradingAspects.length}
+                          colSpan={6 + gradingAspects.length}
                           className="py-8 text-center text-slate-500 text-sm"
                         >
                           Belum ada data mahasiswa. Silakan tambahkan melalui menu Master Data.
@@ -1305,6 +1371,40 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                           <td className="py-3.5 px-3 text-right font-mono tabular-nums text-amber-700">
                             {row.totalLate}
                           </td>
+                          <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleInspectStudentJournals(
+                                  row.student.id,
+                                  row.approvedJournalCount > 0 ? 'Disetujui' : 'Semua'
+                                )
+                              }
+                              title={`Lihat rekap jurnal ${row.student.fullName}`}
+                              className="group inline-flex flex-col items-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-md px-1 -mx-1"
+                            >
+                              <span
+                                className={`font-mono tabular-nums font-bold text-sm underline-offset-2 group-hover:underline ${
+                                  row.approvedJournalCount > 0
+                                    ? 'text-emerald-700'
+                                    : 'text-slate-500'
+                                }`}
+                              >
+                                {row.approvedJournalCount}
+                              </span>
+                              <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                                {row.totalJournalCount > 0
+                                  ? `dari ${row.totalJournalCount}${
+                                      row.pendingJournalCount > 0
+                                        ? ` · ${row.pendingJournalCount} menunggu`
+                                        : row.revisionJournalCount > 0
+                                          ? ` · ${row.revisionJournalCount} revisi`
+                                          : ''
+                                    }`
+                                  : '0 jurnal'}
+                              </span>
+                            </button>
+                          </td>
 
                           {gradingAspects.map((asp) => {
                             const currentVal = row.aspectScores[asp.id] ?? 0;
@@ -1322,6 +1422,8 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                             const key = `${row.student.id}::${asp.id}`;
                             const draftVal = scoreDrafts[key] ?? String(currentVal);
                             const isSavingCell = savingScoreKey === key;
+                            const hasSavedCustom =
+                              typeof row.student.customScores?.[asp.id] === 'number';
                             return (
                               <td key={asp.id} className="py-3.5 px-3">
                                 <div className="flex flex-col items-end gap-1">
@@ -1354,8 +1456,19 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                                     </button>
                                   </div>
                                   {asp.sourceType === 'auto_journal' && (
-                                    <span className="text-[11px] font-mono tabular-nums text-slate-500">
-                                      {row.approvedJournalCount} jurnal disetujui
+                                    <span
+                                      className={`text-[11px] font-mono tabular-nums ${
+                                        !hasSavedCustom && row.approvedJournalCount > 0
+                                          ? 'text-sky-700 font-medium'
+                                          : 'text-slate-500'
+                                      }`}
+                                    >
+                                      {row.approvedJournalCount}/{row.totalJournalCount} disetujui
+                                      {!hasSavedCustom && row.avgJournalScore === 0
+                                        ? row.approvedJournalCount > 0
+                                          ? ' · siap dinilai'
+                                          : ' · belum ada'
+                                        : ''}
                                     </span>
                                   )}
                                 </div>

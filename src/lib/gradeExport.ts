@@ -202,6 +202,7 @@ export function exportGradeSummaryPdf(
       'Guru Pamong & NIP',
       'Hadir',
       'Telat',
+      'Jurnal\nDisetujui',
       ...aspects.map((a) => `${a.name}\n(${a.weight}%)`),
       'Nilai Akhir',
       'Predikat',
@@ -220,6 +221,7 @@ export function exportGradeSummaryPdf(
       pamongLabel,
       String(s.totalPresent),
       String(s.totalLate),
+      String(s.approvedJournalCount),
       ...aspects.map((a) => (s.aspectScores[a.id] ?? 0).toFixed(1)),
       s.finalScore.toFixed(1),
       s.letterGrade,
@@ -228,15 +230,16 @@ export function exportGradeSummaryPdf(
 
   const columnStyles: Record<number, { halign?: 'left' | 'center' | 'right'; cellWidth?: number }> = {
     0: { halign: 'center', cellWidth: 9 },
-    1: { halign: 'left', cellWidth: 23 },
-    4: { halign: 'right', cellWidth: 13 },
-    5: { halign: 'right', cellWidth: 13 },
+    1: { halign: 'left', cellWidth: 22 },
+    4: { halign: 'right', cellWidth: 12 },
+    5: { halign: 'right', cellWidth: 12 },
+    6: { halign: 'right', cellWidth: 17 },
   };
-  const aspectStartIdx = 6;
+  const aspectStartIdx = 7;
   aspects.forEach((_, i) => {
     columnStyles[aspectStartIdx + i] = { halign: 'right' };
   });
-  columnStyles[aspectStartIdx + aspects.length] = { halign: 'right', cellWidth: 19 };
+  columnStyles[aspectStartIdx + aspects.length] = { halign: 'right', cellWidth: 18 };
   columnStyles[aspectStartIdx + aspects.length + 1] = { halign: 'center', cellWidth: 17 };
 
   autoTable(doc, {

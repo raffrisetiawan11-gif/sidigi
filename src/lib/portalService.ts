@@ -1142,9 +1142,17 @@ export function computeGradeSummaries(
         ? 0
         : Number((((totalOnTime * 100 + totalLate * 70) / totalPresent)).toFixed(1));
 
-    const approvedJournals = journals.filter(
-      (j) => j.studentId === student.id && j.status === 'Disetujui'
+    const studentJournals = journals.filter((j) => j.studentId === student.id);
+    const approvedJournals = studentJournals.filter(
+      (j) => (j.status || '').trim() === 'Disetujui'
     );
+    const pendingJournalCount = studentJournals.filter(
+      (j) => (j.status || '').trim() === 'Menunggu'
+    ).length;
+    const revisionJournalCount = studentJournals.filter(
+      (j) => (j.status || '').trim() === 'Revisi'
+    ).length;
+    const totalJournalCount = studentJournals.length;
     const approvedJournalCount = approvedJournals.length;
     const avgJournalScore =
       approvedJournalCount === 0
@@ -1197,6 +1205,9 @@ export function computeGradeSummaries(
       totalCheckout: checkOuts.length,
       disciplineScore,
       approvedJournalCount,
+      totalJournalCount,
+      pendingJournalCount,
+      revisionJournalCount,
       avgJournalScore,
       teachingScore,
       aspectScores,
