@@ -4,10 +4,12 @@ import * as XLSX from 'xlsx';
 import {
   DEFAULT_ASSESSMENT_ASPECTS,
   type AssessmentAspect,
+  type LetterheadConfigRecord,
   type SchoolProfileRecord,
   type StudentGradeSummary,
   type SupervisorRecord,
 } from '../types/portal';
+import { drawPdfLetterhead, resolveLetterheadDisplay } from './letterheadUtils';
 import { findSupervisorForStudent } from './portalService';
 
 export function formatIndonesianDate(date: Date = new Date()): string {
@@ -42,10 +44,11 @@ export function exportGradeSummaryXls(
   supervisors: SupervisorRecord[] = [],
   schoolProfile?: SchoolProfileRecord,
   signer?: SupervisorRecord | null,
-  printDateText: string = formatIndonesianDate()
+  printDateText: string = formatIndonesianDate(),
+  letterheadConfig?: LetterheadConfigRecord
 ): void {
   const today = new Date().toISOString().slice(0, 10);
-  const schoolName = schoolProfile?.schoolName || 'Sekolah Mitra PLP Spatnova';
+  const kop = resolveLetterheadDisplay(letterheadConfig, schoolProfile);
   const city = schoolProfile?.city || 'Jember';
   const principalTitle = schoolProfile?.principalTitle || 'Kepala Sekolah';
   const principalName = schoolProfile?.principalName || '............................................';
@@ -99,13 +102,29 @@ export function exportGradeSummaryXls(
     return row;
   };
 
+  const kopHeaderRows: (string | number)[][] = kop.useOfficialKop
+    ? [
+        ...(kop.line1 ? [[kop.line1.toUpperCase()]] : []),
+        ...(kop.line2 ? [[kop.line2.toUpperCase()]] : []),
+        [kop.schoolLine.toUpperCase()],
+        ...(kop.addressLine ? [[kop.addressLine]] : []),
+        ...([kop.contactLine, kop.extraLine].filter(Boolean).length > 0
+          ? [[[kop.contactLine, kop.extraLine].filter(Boolean).join(' · ')]]
+          : []),
+        [],
+        ['REKAPITULASI PENILAIAN AKHIR PLP'],
+      ]
+    : [
+        [kop.schoolLine + (schoolProfile?.npsn ? ` · NPSN ${schoolProfile.npsn}` : '')],
+        ['REKAPITULASI PENILAIAN AKHIR PLP'],
+        [
+          [kop.addressLine, kop.contactLine].filter(Boolean).join(' · ') ||
+            'Portal Digital PLP Spatnova',
+        ],
+      ];
+
   const aoa: (string | number)[][] = [
-    [schoolName + (schoolProfile?.npsn ? ` · NPSN ${schoolProfile.npsn}` : '')],
-    ['REKAPITULASI PENILAIAN AKHIR PLP'],
-    [
-      [schoolProfile?.address, schoolProfile?.phoneEmail].filter(Boolean).join(' · ') ||
-        'Portal Digital PLP Spatnova',
-    ],
+    ...kopHeaderRows,
     [`Komponen & Bobot: ${formulaText}`],
     [],
     tableHeaders,
@@ -141,15 +160,14 @@ export function exportGradeSummaryPdf(
   supervisors: SupervisorRecord[] = [],
   schoolProfile?: SchoolProfileRecord,
   signer?: SupervisorRecord | null,
-  printDateText: string = formatIndonesianDate()
+  printDateText: string = formatIndonesianDate(),
+  letterheadConfig?: LetterheadConfigRecord
 ): void {
   const today = new Date().toISOString().slice(0, 10);
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const centerX = pageWidth / 2;
 
-  const schoolName = schoolProfile?.schoolName || 'Sekolah Mitra PLP Spatnova';
   const city = schoolProfile?.city || 'Jember';
   const principalTitle = schoolProfile?.principalTitle || 'Kepala Sekolah';
   const principalName = schoolProfile?.principalName?.trim() || '............................................';
@@ -160,39 +178,19 @@ export function exportGradeSummaryPdf(
   const signerName = activeSigner?.fullName?.trim() || '............................................';
   const signerNip = activeSigner?.nip?.trim() || '......................................';
 
-  // Formal Header / Kop Surat
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(51, 65, 85);
-  doc.text(
-    (schoolName + (schoolProfile?.npsn ? ` · NPSN ${schoolProfile.npsn}` : '')).toUpperCase(),
-    centerX,
-    14,
-    { align: 'center' }
+  // Formal Header / Kop Surat Resmi
+  const contentStartY = drawPdfLetterhead(
+    doc,
+    'REKAPITULASI PENILAIAN AKHIR PLP',
+    letterheadConfig,
+    schoolProfile
   );
-
-  doc.setFontSize(14);
-  doc.setTextColor(15, 23, 42);
-  doc.text('REKAPITULASI PENILAIAN AKHIR PLP', centerX, 20.5, { align: 'center' });
-
-  const subLine = [schoolProfile?.address, schoolProfile?.phoneEmail].filter(Boolean).join(' · ');
-  if (subLine) {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(71, 85, 105);
-    doc.text(subLine, centerX, 25.5, { align: 'center' });
-  }
-
-  const lineY = subLine ? 28.5 : 24.5;
-  doc.setDrawColor(15, 23, 42);
-  doc.setLineWidth(0.6);
-  doc.line(14, lineY, pageWidth - 14, lineY);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(51, 65, 85);
   const formulaText = aspects.map((a) => `${a.name} (${a.weight}%)`).join(' + ');
-  doc.text(`Komponen & Bobot: ${formulaText}`, 14, lineY + 5.5);
+  doc.text(`Komponen & Bobot: ${formulaText}`, 14, contentStartY);
 
   const head = [
     [
@@ -243,7 +241,7 @@ export function exportGradeSummaryPdf(
   columnStyles[aspectStartIdx + aspects.length + 1] = { halign: 'center', cellWidth: 17 };
 
   autoTable(doc, {
-    startY: lineY + 8.5,
+    startY: contentStartY + 3,
     head,
     body,
     theme: 'grid',
@@ -266,7 +264,7 @@ export function exportGradeSummaryPdf(
   });
 
   const tableEndY =
-    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? lineY + 30;
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? contentStartY + 25;
   let signY = tableEndY + 10;
 
   if (signY + 38 > pageHeight - 10) {

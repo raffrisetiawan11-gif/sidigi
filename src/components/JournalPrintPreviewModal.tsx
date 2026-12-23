@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
 import { findSupervisorForStudent } from '../lib/portalService';
+import { OfficialLetterhead } from './OfficialLetterhead';
 import type {
   JournalRecord,
+  LetterheadConfigRecord,
   SchoolProfileRecord,
   StudentRecord,
   SupervisorRecord,
@@ -15,6 +17,7 @@ interface JournalPrintPreviewModalProps {
   journals: JournalRecord[];
   selectedStudent: StudentRecord | null;
   schoolProfile?: SchoolProfileRecord;
+  letterheadConfig?: LetterheadConfigRecord;
   supervisors?: SupervisorRecord[];
 }
 
@@ -42,6 +45,7 @@ export const JournalPrintPreviewModal: React.FC<JournalPrintPreviewModalProps> =
   journals,
   selectedStudent,
   schoolProfile,
+  letterheadConfig,
   supervisors = [],
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'approved'>('all');
@@ -91,7 +95,6 @@ export const JournalPrintPreviewModal: React.FC<JournalPrintPreviewModalProps> =
 
   if (!isOpen) return null;
 
-  const schoolName = schoolProfile?.schoolName || 'Sekolah Mitra PLP Spatnova';
   const schoolCity = schoolProfile?.city || 'Jember';
   const principalTitle = schoolProfile?.principalTitle || 'Kepala Sekolah';
   const principalName = schoolProfile?.principalName || '';
@@ -218,21 +221,12 @@ export const JournalPrintPreviewModal: React.FC<JournalPrintPreviewModalProps> =
           id="journal-print-sheet"
           className="max-w-[210mm] mx-auto bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 p-6 sm:p-10 print:shadow-none print:border-none print:rounded-none print:p-0 print:max-w-none"
         >
-          {/* Formal Header */}
-          <header className="text-center border-b-2 border-slate-900 pb-4 mb-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-              {schoolName}
-              {schoolProfile?.npsn ? ` · NPSN ${schoolProfile.npsn}` : ''}
-            </p>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">
-              LAPORAN JURNAL KEGIATAN HARIAN PLP
-            </h1>
-            {(schoolProfile?.address || schoolProfile?.phoneEmail) && (
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                {[schoolProfile?.address, schoolProfile?.phoneEmail].filter(Boolean).join(' · ')}
-              </p>
-            )}
-          </header>
+          {/* Official Letterhead */}
+          <OfficialLetterhead
+            letterhead={letterheadConfig}
+            schoolProfile={schoolProfile}
+            documentTitle="LAPORAN JURNAL KEGIATAN HARIAN PLP"
+          />
 
           {/* Student Identity Summary */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1.5 text-xs mb-5 pb-4 border-b border-slate-200">

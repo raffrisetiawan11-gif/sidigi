@@ -20,16 +20,19 @@ import {
   subscribeAttendances,
   subscribeGradingConfig,
   subscribeJournals,
+  subscribeLetterheadConfig,
   subscribeSchoolProfile,
   subscribeStudents,
   subscribeSupervisors,
 } from './lib/portalService';
 import {
   DEFAULT_ASSESSMENT_ASPECTS,
+  DEFAULT_LETTERHEAD_CONFIG,
   DEFAULT_SCHOOL_PROFILE,
   type AssessmentAspect,
   type AttendanceRecord,
   type JournalRecord,
+  type LetterheadConfigRecord,
   type SchoolProfileRecord,
   type StudentRecord,
   type SupervisorRecord,
@@ -130,6 +133,9 @@ export default function App() {
     DEFAULT_ASSESSMENT_ASPECTS
   );
   const [schoolProfile, setSchoolProfile] = useState<SchoolProfileRecord>(DEFAULT_SCHOOL_PROFILE);
+  const [letterheadConfig, setLetterheadConfig] = useState<LetterheadConfigRecord>(
+    DEFAULT_LETTERHEAD_CONFIG
+  );
   const [supervisors, setSupervisors] = useState<SupervisorRecord[]>([]);
   const [dataError, setDataError] = useState<Error | null>(null);
 
@@ -170,6 +176,7 @@ export default function App() {
         setSupervisors([]);
         setSupervisorBypass(false);
         setSchoolProfile(DEFAULT_SCHOOL_PROFILE);
+        setLetterheadConfig(DEFAULT_LETTERHEAD_CONFIG);
         setActiveTab((prev) => (prev === 'master' ? 'absensi' : prev));
       }
       setAuthReady(true);
@@ -214,6 +221,10 @@ export default function App() {
       (profile) => setSchoolProfile(profile),
       (err) => setDataError(err)
     );
+    const unsubLetterhead = subscribeLetterheadConfig(
+      (config) => setLetterheadConfig(config),
+      (err) => setDataError(err)
+    );
     const unsubSupervisors = subscribeSupervisors(
       (list) => setSupervisors(list),
       (err) => setDataError(err)
@@ -225,6 +236,7 @@ export default function App() {
       unsubJournals();
       unsubGrading();
       unsubSchoolProfile();
+      unsubLetterhead();
       unsubSupervisors();
     };
   }, [authReady, roleReady, uid, isAdmin, emailVerified]);
@@ -736,6 +748,7 @@ export default function App() {
             students={students}
             journals={journals}
             schoolProfile={schoolProfile}
+            letterheadConfig={letterheadConfig}
             supervisors={supervisors}
             selectedStudentId={effectiveStudentId}
             onSelectStudentId={handleSelectStudent}
@@ -752,6 +765,7 @@ export default function App() {
             journals={journals}
             gradingAspects={gradingAspects}
             schoolProfile={schoolProfile}
+            letterheadConfig={letterheadConfig}
             supervisors={supervisors}
             onNavigateToMaster={() => setActiveTab('master')}
           />
@@ -762,6 +776,7 @@ export default function App() {
             isAdmin={isAdmin}
             userEmail={user.email}
             schoolProfile={schoolProfile}
+            letterheadConfig={letterheadConfig}
             supervisors={supervisors}
             students={students}
             onBackToAttendance={() => setActiveTab('absensi')}

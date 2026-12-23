@@ -221,6 +221,40 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidLetterheadConfig(data) {
+      return data.keys().hasAll([
+          'portalCode', 'enabled',
+          'headerLine1', 'headerLine2', 'headerLine3',
+          'headerLine4', 'headerLine5', 'headerLine6',
+          'leftLogoDataUrl', 'rightLogoDataUrl',
+          'showLeftLogo', 'showRightLogo', 'borderStyle',
+          'updatedByEmail', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'portalCode', 'enabled',
+          'headerLine1', 'headerLine2', 'headerLine3',
+          'headerLine4', 'headerLine5', 'headerLine6',
+          'leftLogoDataUrl', 'rightLogoDataUrl',
+          'showLeftLogo', 'showRightLogo', 'borderStyle',
+          'updatedByEmail', 'updatedAt'
+        ])
+        && data.portalCode == 'PPL_KKN_2026'
+        && data.enabled is bool
+        && data.headerLine1 is string && data.headerLine1.size() <= 150
+        && data.headerLine2 is string && data.headerLine2.size() <= 150
+        && data.headerLine3 is string && data.headerLine3.size() <= 150
+        && data.headerLine4 is string && data.headerLine4.size() <= 240
+        && data.headerLine5 is string && data.headerLine5.size() <= 200
+        && data.headerLine6 is string && data.headerLine6.size() <= 200
+        && data.leftLogoDataUrl is string && data.leftLogoDataUrl.size() <= 180000
+        && data.rightLogoDataUrl is string && data.rightLogoDataUrl.size() <= 180000
+        && data.showLeftLogo is bool
+        && data.showRightLogo is bool
+        && data.borderStyle in ['thick_thin', 'double', 'single']
+        && data.updatedByEmail is string && data.updatedByEmail.size() >= 3 && data.updatedByEmail.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     match /students/{studentId} {
@@ -392,6 +426,16 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(supervisorId);
+    }
+
+    match /letterhead_config/{configId} {
+      allow get: if isVerifiedUser() && isValidId(configId);
+      allow list: if isVerifiedUser() && resource.data.portalCode == 'PPL_KKN_2026';
+      allow create, update: if isAdmin()
+        && isValidId(configId)
+        && isValidLetterheadConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
     }
   }
 }

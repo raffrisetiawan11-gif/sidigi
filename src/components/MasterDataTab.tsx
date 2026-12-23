@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import {
   BackupRestoreDuotoneIcon,
+  LetterheadDuotoneIcon,
   LoginDeviceDuotoneIcon,
   MappingDuotoneIcon,
   MasterDataDuotoneIcon,
@@ -34,6 +35,7 @@ import {
   SchoolDuotoneIcon,
   StudentCapDuotoneIcon,
 } from './ModernMenuIcons';
+import { LetterheadEditorSection } from './LetterheadEditorSection';
 import { PORTAL_CONFIG } from '../config/portalConfig';
 import {
   exportPortalBackupJson,
@@ -64,6 +66,7 @@ import {
 import {
   DEFAULT_SCHOOL_PROFILE,
   type AuthorizedTeacherRecord,
+  type LetterheadConfigRecord,
   type SchoolProfileRecord,
   type StudentRecord,
   type SupervisorRecord,
@@ -74,6 +77,7 @@ interface MasterDataTabProps {
   isAdmin: boolean;
   userEmail: string | null;
   schoolProfile: SchoolProfileRecord;
+  letterheadConfig: LetterheadConfigRecord;
   supervisors: SupervisorRecord[];
   students: StudentRecord[];
   onBackToAttendance: () => void;
@@ -81,6 +85,7 @@ interface MasterDataTabProps {
 
 type MasterSection =
   | 'sekolah'
+  | 'kop'
   | 'kepsek'
   | 'pamong'
   | 'mahasiswa'
@@ -98,6 +103,7 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
   isAdmin,
   userEmail,
   schoolProfile,
+  letterheadConfig,
   supervisors,
   students,
   onBackToAttendance,
@@ -753,6 +759,18 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
       activeCard: 'bg-white border-blue-600/40 ring-2 ring-blue-600/15 shadow-sm text-slate-900',
     },
     {
+      id: 'kop',
+      label: 'Kop Surat Resmi',
+      caption:
+        letterheadConfig.leftLogoDataUrl || letterheadConfig.rightLogoDataUrl
+          ? 'Logo Terpasang'
+          : 'Teks & 2 Logo',
+      icon: <LetterheadDuotoneIcon className="w-5 h-5" />,
+      idleTile: 'bg-sky-50 text-sky-600',
+      activeTile: 'bg-gradient-to-br from-sky-600 to-blue-600 text-white shadow-sm',
+      activeCard: 'bg-white border-sky-600/40 ring-2 ring-sky-600/15 shadow-sm text-slate-900',
+    },
+    {
       id: 'kepsek',
       label: 'Kepala Sekolah',
       caption: 'Nama & NIP',
@@ -1088,6 +1106,14 @@ export const MasterDataTab: React.FC<MasterDataTabProps> = ({
             </button>
           </div>
         </form>
+      )}
+
+      {/* SECTION: KOP SURAT RESMI & LOGO */}
+      {section === 'kop' && (
+        <LetterheadEditorSection
+          letterheadConfig={letterheadConfig}
+          schoolProfile={schoolProfile}
+        />
       )}
 
       {/* SECTION 2: DATA KEPALA SEKOLAH */}

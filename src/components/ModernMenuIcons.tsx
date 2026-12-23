@@ -379,3 +379,36 @@ export const BackupRestoreDuotoneIcon: React.FC<IconProps> = ({ className = 'w-5
   </svg>
 );
 
+/**
+ * Sub-Menu Master Data: Kop Surat Resmi & Logo
+ */
+export const LetterheadDuotoneIcon: React.FC<IconProps> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+    <rect
+      x="4"
+      y="3.5"
+      width="16"
+      height="17"
+      rx="2.6"
+      fill="currentColor"
+      fillOpacity="0.14"
+      stroke="currentColor"
+      strokeWidth="1.85"
+    />
+    <path
+      d="M7 9.5H17"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    />
+    <circle cx="8.2" cy="6.6" r="1.2" fill="currentColor" />
+    <circle cx="15.8" cy="6.6" r="1.2" fill="currentColor" />
+    <path
+      d="M10.4 6.6H13.6M7.5 13H16.5M7.5 16H13.2"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+

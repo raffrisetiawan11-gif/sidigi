@@ -2,11 +2,13 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import type {
   AttendanceRecord,
+  LetterheadConfigRecord,
   SchoolProfileRecord,
   StudentAttendanceSummary,
   SupervisorRecord,
 } from '../types/portal';
 import { formatIndonesianDate, resolveDefaultSigner } from './gradeExport';
+import { drawPdfLetterhead } from './letterheadUtils';
 import { findSupervisorForStudent } from './portalService';
 
 export interface AttendanceExportOptions {
@@ -14,6 +16,7 @@ export interface AttendanceExportOptions {
   records: AttendanceRecord[];
   supervisors?: SupervisorRecord[];
   schoolProfile?: SchoolProfileRecord;
+  letterheadConfig?: LetterheadConfigRecord;
   signer?: SupervisorRecord | null;
   printDateText?: string;
   periodLabel?: string;
@@ -32,6 +35,7 @@ export function exportAttendanceRecapPdf({
   records,
   supervisors = [],
   schoolProfile,
+  letterheadConfig,
   signer,
   printDateText = formatIndonesianDate(),
   periodLabel = 'Semua Tanggal',
@@ -42,9 +46,7 @@ export function exportAttendanceRecapPdf({
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const centerX = pageWidth / 2;
 
-  const schoolName = schoolProfile?.schoolName || 'Sekolah Mitra PLP Spatnova';
   const city = schoolProfile?.city || 'Jember';
   const principalTitle = schoolProfile?.principalTitle || 'Kepala Sekolah';
   const principalName = schoolProfile?.principalName?.trim() || '............................................';
@@ -55,33 +57,13 @@ export function exportAttendanceRecapPdf({
   const signerName = activeSigner?.fullName?.trim() || '............................................';
   const signerNip = activeSigner?.nip?.trim() || '......................................';
 
-  // Formal Header / Kop Surat
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(51, 65, 85);
-  doc.text(
-    (schoolName + (schoolProfile?.npsn ? ` · NPSN ${schoolProfile.npsn}` : '')).toUpperCase(),
-    centerX,
-    14,
-    { align: 'center' }
+  // Formal Header / Kop Surat Resmi
+  const contentStartY = drawPdfLetterhead(
+    doc,
+    'REKAPITULASI ABSENSI MAHASISWA PLP',
+    letterheadConfig,
+    schoolProfile
   );
-
-  doc.setFontSize(14);
-  doc.setTextColor(15, 23, 42);
-  doc.text('REKAPITULASI ABSENSI MAHASISWA PLP', centerX, 20.5, { align: 'center' });
-
-  const subLine = [schoolProfile?.address, schoolProfile?.phoneEmail].filter(Boolean).join(' · ');
-  if (subLine) {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
-    doc.setTextColor(71, 85, 105);
-    doc.text(subLine, centerX, 25.5, { align: 'center' });
-  }
-
-  const lineY = subLine ? 28.5 : 24.5;
-  doc.setDrawColor(15, 23, 42);
-  doc.setLineWidth(0.6);
-  doc.line(14, lineY, pageWidth - 14, lineY);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -89,14 +71,14 @@ export function exportAttendanceRecapPdf({
   doc.text(
     `Periode: ${periodLabel}   |   Mahasiswa: ${studentScopeLabel}   |   Total Catatan: ${records.length}`,
     14,
-    lineY + 5.5
+    contentStartY
   );
 
   // Table 1: Rekapitulasi Kehadiran per Mahasiswa
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('A. Rekapitulasi Kehadiran Mahasiswa', 14, lineY + 11.5);
+  doc.text('A. Rekapitulasi Kehadiran Mahasiswa', 14, contentStartY + 6);
 
   const summaryHead = [
     [
@@ -133,7 +115,7 @@ export function exportAttendanceRecapPdf({
   });
 
   autoTable(doc, {
-    startY: lineY + 13.5,
+    startY: contentStartY + 8,
     head: summaryHead,
     body: summaryBody,
     theme: 'grid',
@@ -165,7 +147,7 @@ export function exportAttendanceRecapPdf({
   });
 
   let currentEndY =
-    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? lineY + 35;
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? contentStartY + 30;
 
   // Table 2: Rincian Log Absensi Harian (Optional)
   if (includeDetailLog && records.length > 0) {

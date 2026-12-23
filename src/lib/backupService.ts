@@ -15,6 +15,7 @@ import { auth, db } from './firebase';
 
 export interface PortalBackupCollections {
   schoolProfile: Record<string, unknown> | null;
+  letterheadConfig?: Record<string, unknown> | null;
   gradingConfig: Record<string, unknown> | null;
   supervisors: { id: string; data: Record<string, unknown> }[];
   students: { id: string; data: Record<string, unknown> }[];
@@ -100,6 +101,7 @@ export async function exportPortalBackupJson(userEmail: string | null): Promise<
 
   const [
     schoolSnap,
+    letterheadSnap,
     gradingSnap,
     supSnap,
     stuSnap,
@@ -108,6 +110,7 @@ export async function exportPortalBackupJson(userEmail: string | null): Promise<
     attSnap,
   ] = await Promise.all([
     getDoc(doc(db, 'school_profile', 'default')),
+    getDoc(doc(db, 'letterhead_config', 'default')),
     getDoc(doc(db, 'grading_config', 'default')),
     getDocs(
       query(
@@ -178,6 +181,9 @@ export async function exportPortalBackupJson(userEmail: string | null): Promise<
     collections: {
       schoolProfile: schoolSnap.exists()
         ? (sanitizeValueForExport(schoolSnap.data()) as Record<string, unknown>)
+        : null,
+      letterheadConfig: letterheadSnap.exists()
+        ? (sanitizeValueForExport(letterheadSnap.data()) as Record<string, unknown>)
         : null,
       gradingConfig: gradingSnap.exists()
         ? (sanitizeValueForExport(gradingSnap.data()) as Record<string, unknown>)
@@ -254,6 +260,10 @@ export function parseBackupFile(rawText: string): PortalBackupFile {
     collections: {
       schoolProfile:
         col.schoolProfile && typeof col.schoolProfile === 'object' ? col.schoolProfile : null,
+      letterheadConfig:
+        col.letterheadConfig && typeof col.letterheadConfig === 'object'
+          ? col.letterheadConfig
+          : null,
       gradingConfig:
         col.gradingConfig && typeof col.gradingConfig === 'object' ? col.gradingConfig : null,
       supervisors,
@@ -315,6 +325,34 @@ export async function restorePortalBackup(
         });
         report.createdOrUpdatedMaster++;
       }
+    }
+
+    if (backup.collections.letterheadConfig) {
+      onProgress?.('Memulihkan kop surat resmi & logo...');
+      const lh = backup.collections.letterheadConfig;
+      const borderRaw = asString(lh.borderStyle, 'thick_thin', 20);
+      const borderStyle =
+        borderRaw === 'double' || borderRaw === 'single' ? borderRaw : 'thick_thin';
+      const leftLogo = asString(lh.leftLogoDataUrl, '', 180000);
+      const rightLogo = asString(lh.rightLogoDataUrl, '', 180000);
+      await setDoc(doc(db, 'letterhead_config', 'default'), {
+        portalCode: PORTAL_CONFIG.portalCode,
+        enabled: lh.enabled !== false,
+        headerLine1: asString(lh.headerLine1, '', 150),
+        headerLine2: asString(lh.headerLine2, '', 150),
+        headerLine3: asString(lh.headerLine3, '', 150),
+        headerLine4: asString(lh.headerLine4, '', 240),
+        headerLine5: asString(lh.headerLine5, '', 200),
+        headerLine6: asString(lh.headerLine6, '', 200),
+        leftLogoDataUrl: leftLogo,
+        rightLogoDataUrl: rightLogo,
+        showLeftLogo: lh.showLeftLogo !== false,
+        showRightLogo: lh.showRightLogo !== false,
+        borderStyle,
+        updatedByEmail: actorEmail,
+        updatedAt: serverTimestamp(),
+      });
+      report.createdOrUpdatedMaster++;
     }
 
     if (backup.collections.gradingConfig) {

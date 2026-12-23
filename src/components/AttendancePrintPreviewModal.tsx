@@ -7,8 +7,10 @@ import {
 } from '../lib/attendanceExport';
 import { formatIndonesianDate, resolveDefaultSigner } from '../lib/gradeExport';
 import { findSupervisorForStudent } from '../lib/portalService';
+import { OfficialLetterhead } from './OfficialLetterhead';
 import type {
   AttendanceRecord,
+  LetterheadConfigRecord,
   SchoolProfileRecord,
   StudentAttendanceSummary,
   SupervisorRecord,
@@ -20,6 +22,7 @@ interface AttendancePrintPreviewModalProps {
   summaries: StudentAttendanceSummary[];
   records: AttendanceRecord[];
   schoolProfile: SchoolProfileRecord;
+  letterheadConfig?: LetterheadConfigRecord;
   supervisors: SupervisorRecord[];
   periodLabel: string;
   studentScopeLabel: string;
@@ -31,6 +34,7 @@ export const AttendancePrintPreviewModal: React.FC<AttendancePrintPreviewModalPr
   summaries,
   records,
   schoolProfile,
+  letterheadConfig,
   supervisors,
   periodLabel,
   studentScopeLabel,
@@ -63,7 +67,6 @@ export const AttendancePrintPreviewModal: React.FC<AttendancePrintPreviewModalPr
 
   if (!isOpen) return null;
 
-  const schoolName = schoolProfile.schoolName || 'Sekolah Mitra PLP Spatnova';
   const schoolCity = schoolProfile.city || 'Jember';
   const principalTitle = schoolProfile.principalTitle || 'Kepala Sekolah';
   const principalName = schoolProfile.principalName || '';
@@ -103,6 +106,7 @@ export const AttendancePrintPreviewModal: React.FC<AttendancePrintPreviewModalPr
                   records,
                   supervisors,
                   schoolProfile,
+                  letterheadConfig,
                   signer: activeSigner,
                   printDateText,
                   periodLabel,
@@ -211,21 +215,12 @@ export const AttendancePrintPreviewModal: React.FC<AttendancePrintPreviewModalPr
           id="attendance-print-sheet"
           className="max-w-[265mm] mx-auto bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 p-6 sm:p-10 print:shadow-none print:border-none print:rounded-none print:p-0 print:max-w-none"
         >
-          {/* Formal Header */}
-          <header className="text-center border-b-2 border-slate-900 pb-4 mb-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-              {schoolName}
-              {schoolProfile.npsn ? ` · NPSN ${schoolProfile.npsn}` : ''}
-            </p>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">
-              REKAPITULASI ABSENSI MAHASISWA PLP
-            </h1>
-            {(schoolProfile.address || schoolProfile.phoneEmail) && (
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                {[schoolProfile.address, schoolProfile.phoneEmail].filter(Boolean).join(' · ')}
-              </p>
-            )}
-          </header>
+          {/* Official Letterhead */}
+          <OfficialLetterhead
+            letterhead={letterheadConfig}
+            schoolProfile={schoolProfile}
+            documentTitle="REKAPITULASI ABSENSI MAHASISWA PLP"
+          />
 
           {/* Filter Metadata */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 mb-5 pb-3 border-b border-slate-200">

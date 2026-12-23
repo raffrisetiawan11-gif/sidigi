@@ -498,6 +498,88 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "LetterheadConfig": {
+      "title": "LetterheadConfig",
+      "description": "Konfigurasi kop surat resmi sekolah mitra beserta logo Pemerintah Kabupaten (kiri) dan logo sekolah (kanan).",
+      "type": "object",
+      "properties": {
+        "portalCode": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "headerLine1": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "headerLine2": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "headerLine3": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "headerLine4": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "headerLine5": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "headerLine6": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "leftLogoDataUrl": {
+          "type": "string",
+          "maxLength": 180000
+        },
+        "rightLogoDataUrl": {
+          "type": "string",
+          "maxLength": 180000
+        },
+        "showLeftLogo": {
+          "type": "boolean"
+        },
+        "showRightLogo": {
+          "type": "boolean"
+        },
+        "borderStyle": {
+          "type": "string",
+          "enum": ["thick_thin", "double", "single"]
+        },
+        "updatedByEmail": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "portalCode",
+        "enabled",
+        "headerLine1",
+        "headerLine2",
+        "headerLine3",
+        "headerLine4",
+        "headerLine5",
+        "headerLine6",
+        "leftLogoDataUrl",
+        "rightLogoDataUrl",
+        "showLeftLogo",
+        "showRightLogo",
+        "borderStyle",
+        "updatedByEmail",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -532,6 +614,10 @@
     "/supervisors/{supervisorId}": {
       "schema": { "$ref": "#/entities/Supervisor" },
       "description": "Master data Guru Pamong dan Guru Koordinator."
+    },
+    "/letterhead_config/{configId}": {
+      "schema": { "$ref": "#/entities/LetterheadConfig" },
+      "description": "Konfigurasi kop surat resmi sekolah beserta unggahan logo Pemkab dan logo sekolah."
     }
   }
 }

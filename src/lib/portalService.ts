@@ -18,6 +18,7 @@ import {
 import { PORTAL_CONFIG, type JournalCategory } from '../config/portalConfig';
 import {
   DEFAULT_ASSESSMENT_ASPECTS,
+  DEFAULT_LETTERHEAD_CONFIG,
   DEFAULT_SCHOOL_PROFILE,
   type AssessmentAspect,
   type AttendanceRecord,
@@ -25,6 +26,8 @@ import {
   type AuthorizedTeacherRecord,
   type JournalRecord,
   type JournalStatus,
+  type LetterheadBorderStyle,
+  type LetterheadConfigRecord,
   type PunctualityStatus,
   type SchoolProfileRecord,
   type StudentAttendanceSummary,
@@ -931,6 +934,104 @@ export async function saveSchoolProfile(payload: {
       principalName: payload.principalName.trim().slice(0, 120),
       principalNip: payload.principalNip.trim().slice(0, 64),
       principalTitle: (payload.principalTitle.trim() || 'Kepala Sekolah').slice(0, 80),
+      updatedByEmail: (user.email || 'admin').slice(0, 128),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export function subscribeLetterheadConfig(
+  onData: (config: LetterheadConfigRecord) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const path = 'letterhead_config/default';
+  return onSnapshot(
+    doc(db, 'letterhead_config', 'default'),
+    (snap) => {
+      if (!snap.exists()) {
+        onData(DEFAULT_LETTERHEAD_CONFIG);
+        return;
+      }
+      const data = snap.data() as Partial<LetterheadConfigRecord>;
+      onData({
+        ...DEFAULT_LETTERHEAD_CONFIG,
+        ...data,
+        id: snap.id,
+      });
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        onError?.(wrapped as Error);
+      }
+    }
+  );
+}
+
+export async function saveLetterheadConfig(payload: {
+  enabled: boolean;
+  headerLine1: string;
+  headerLine2: string;
+  headerLine3: string;
+  headerLine4: string;
+  headerLine5: string;
+  headerLine6: string;
+  leftLogoDataUrl: string;
+  rightLogoDataUrl: string;
+  showLeftLogo: boolean;
+  showRightLogo: boolean;
+  borderStyle: LetterheadBorderStyle;
+}): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Pengguna belum masuk.');
+
+  const leftLogo = payload.leftLogoDataUrl || '';
+  const rightLogo = payload.rightLogoDataUrl || '';
+  if (leftLogo.length > 180000) {
+    throw new Error('Ukuran Logo Pemkab terlalu besar (maksimal 180 KB).');
+  }
+  if (rightLogo.length > 180000) {
+    throw new Error('Ukuran Logo Sekolah terlalu besar (maksimal 180 KB).');
+  }
+  if (
+    leftLogo &&
+    !leftLogo.startsWith('data:image/png;base64,') &&
+    !leftLogo.startsWith('data:image/jpeg;base64,')
+  ) {
+    throw new Error('Format Logo Pemkab harus PNG atau JPEG.');
+  }
+  if (
+    rightLogo &&
+    !rightLogo.startsWith('data:image/png;base64,') &&
+    !rightLogo.startsWith('data:image/jpeg;base64,')
+  ) {
+    throw new Error('Format Logo Sekolah harus PNG atau JPEG.');
+  }
+
+  const borderStyle: LetterheadBorderStyle =
+    payload.borderStyle === 'double' || payload.borderStyle === 'single'
+      ? payload.borderStyle
+      : 'thick_thin';
+
+  const path = 'letterhead_config/default';
+  try {
+    await setDoc(doc(db, 'letterhead_config', 'default'), {
+      portalCode: PORTAL_CONFIG.portalCode,
+      enabled: Boolean(payload.enabled),
+      headerLine1: payload.headerLine1.trim().slice(0, 150),
+      headerLine2: payload.headerLine2.trim().slice(0, 150),
+      headerLine3: payload.headerLine3.trim().slice(0, 150),
+      headerLine4: payload.headerLine4.trim().slice(0, 240),
+      headerLine5: payload.headerLine5.trim().slice(0, 200),
+      headerLine6: payload.headerLine6.trim().slice(0, 200),
+      leftLogoDataUrl: leftLogo,
+      rightLogoDataUrl: rightLogo,
+      showLeftLogo: Boolean(payload.showLeftLogo),
+      showRightLogo: Boolean(payload.showRightLogo),
+      borderStyle,
       updatedByEmail: (user.email || 'admin').slice(0, 128),
       updatedAt: serverTimestamp(),
     });

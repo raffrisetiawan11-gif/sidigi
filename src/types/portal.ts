@@ -60,6 +60,45 @@ export const DEFAULT_SCHOOL_PROFILE: SchoolProfileRecord = {
   updatedByEmail: '',
 };
 
+export type LetterheadBorderStyle = 'thick_thin' | 'double' | 'single';
+
+export interface LetterheadConfigRecord {
+  id: string;
+  portalCode: string;
+  enabled: boolean;
+  headerLine1: string; // Pemerintah Kabupaten / Instansi Induk
+  headerLine2: string; // Dinas Pendidikan / Yayasan
+  headerLine3: string; // Nama Satuan Pendidikan (opsional override)
+  headerLine4: string; // Alamat Lengkap (opsional override)
+  headerLine5: string; // Telp / Email / Website / Kode Pos (opsional override)
+  headerLine6: string; // Baris tambahan (mis. NPSN / Akreditasi / Laman)
+  leftLogoDataUrl: string; // Logo Pemkab (kiri)
+  rightLogoDataUrl: string; // Logo Sekolah (kanan)
+  showLeftLogo: boolean;
+  showRightLogo: boolean;
+  borderStyle: LetterheadBorderStyle;
+  updatedByEmail: string;
+  updatedAt?: Timestamp;
+}
+
+export const DEFAULT_LETTERHEAD_CONFIG: LetterheadConfigRecord = {
+  id: 'default',
+  portalCode: 'PPL_KKN_2026',
+  enabled: true,
+  headerLine1: 'PEMERINTAH KABUPATEN JEMBER',
+  headerLine2: 'DINAS PENDIDIKAN',
+  headerLine3: '',
+  headerLine4: '',
+  headerLine5: '',
+  headerLine6: '',
+  leftLogoDataUrl: '',
+  rightLogoDataUrl: '',
+  showLeftLogo: true,
+  showRightLogo: true,
+  borderStyle: 'thick_thin',
+  updatedByEmail: '',
+};
+
 export type AspectSourceType = 'auto_discipline' | 'auto_journal' | 'manual';
 
 export interface AssessmentAspect {

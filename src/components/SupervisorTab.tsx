@@ -55,6 +55,7 @@ import {
   type AttendanceType,
   type JournalRecord,
   type JournalStatus,
+  type LetterheadConfigRecord,
   type PunctualityStatus,
   type SchoolProfileRecord,
   type StudentRecord,
@@ -69,6 +70,7 @@ interface SupervisorTabProps {
   journals: JournalRecord[];
   gradingAspects: AssessmentAspect[];
   schoolProfile: SchoolProfileRecord;
+  letterheadConfig?: LetterheadConfigRecord;
   supervisors: SupervisorRecord[];
   onNavigateToMaster: () => void;
 }
@@ -83,6 +85,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
   journals,
   gradingAspects,
   schoolProfile,
+  letterheadConfig,
   supervisors,
   onNavigateToMaster,
 }) => {
@@ -1020,7 +1023,15 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    exportGradeSummaryPdf(gradeSummaries, gradingAspects, supervisors, schoolProfile)
+                    exportGradeSummaryPdf(
+                      gradeSummaries,
+                      gradingAspects,
+                      supervisors,
+                      schoolProfile,
+                      undefined,
+                      undefined,
+                      letterheadConfig
+                    )
                   }
                   className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 text-xs font-semibold hover:bg-rose-100 transition-colors whitespace-nowrap"
                 >
@@ -1030,7 +1041,15 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    exportGradeSummaryXls(gradeSummaries, gradingAspects, supervisors, schoolProfile)
+                    exportGradeSummaryXls(
+                      gradeSummaries,
+                      gradingAspects,
+                      supervisors,
+                      schoolProfile,
+                      undefined,
+                      undefined,
+                      letterheadConfig
+                    )
                   }
                   className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-semibold hover:bg-emerald-100 transition-colors whitespace-nowrap"
                 >
@@ -1556,6 +1575,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                       records: filteredAttendances,
                       supervisors,
                       schoolProfile,
+                      letterheadConfig,
                       periodLabel: attendancePeriodLabel,
                       studentScopeLabel: attendanceStudentScopeLabel,
                     })
@@ -1726,6 +1746,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
                       records: filteredAttendances,
                       supervisors,
                       schoolProfile,
+                      letterheadConfig,
                       periodLabel: attendancePeriodLabel,
                       studentScopeLabel: attendanceStudentScopeLabel,
                     })
@@ -2451,6 +2472,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
         journals={filteredJournals}
         selectedStudent={students.find((s) => s.id === studentFilter) || null}
         schoolProfile={schoolProfile}
+        letterheadConfig={letterheadConfig}
         supervisors={supervisors}
       />
 
@@ -2460,6 +2482,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
         summaries={gradeSummaries}
         aspects={gradingAspects}
         schoolProfile={schoolProfile}
+        letterheadConfig={letterheadConfig}
         supervisors={supervisors}
       />
 
@@ -2469,6 +2492,7 @@ export const SupervisorTab: React.FC<SupervisorTabProps> = ({
         summaries={attendanceSummaries}
         records={filteredAttendances}
         schoolProfile={schoolProfile}
+        letterheadConfig={letterheadConfig}
         supervisors={supervisors}
         periodLabel={attendancePeriodLabel}
         studentScopeLabel={attendanceStudentScopeLabel}

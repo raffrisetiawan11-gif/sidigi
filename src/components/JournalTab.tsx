@@ -28,6 +28,7 @@ import {
 } from '../lib/portalService';
 import type {
   JournalRecord,
+  LetterheadConfigRecord,
   SchoolProfileRecord,
   StudentRecord,
   SupervisorRecord,
@@ -39,6 +40,7 @@ interface JournalTabProps {
   students: StudentRecord[];
   journals: JournalRecord[];
   schoolProfile: SchoolProfileRecord;
+  letterheadConfig?: LetterheadConfigRecord;
   supervisors: SupervisorRecord[];
   selectedStudentId: string;
   onSelectStudentId: (id: string) => void;
@@ -56,6 +58,7 @@ export const JournalTab: React.FC<JournalTabProps> = ({
   students,
   journals,
   schoolProfile,
+  letterheadConfig,
   supervisors,
   selectedStudentId,
   onSelectStudentId,
@@ -913,6 +916,7 @@ export const JournalTab: React.FC<JournalTabProps> = ({
         journals={studentJournals}
         selectedStudent={selectedStudent}
         schoolProfile={schoolProfile}
+        letterheadConfig={letterheadConfig}
         supervisors={supervisors}
       />
     </div>
